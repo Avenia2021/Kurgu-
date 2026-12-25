@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/calendar.css">
+<link rel="stylesheet" href="/sounds.css">
+<link rel="stylesheet" href="/drawer.css">
 <script type="module" src="/main.js"></script>
 </head>
 <body>
@@ -54,6 +56,7 @@
       </form>
     </div>
     <button id="addfiles">Dosya ekle</button>
+    <button id="makesound" title="Yazdığın metinden söz, efekt ya da müzik">Ses üret</button>
     <div id="filemenu" class="menu" role="dialog" aria-label="Dosya" hidden></div>
   </section>
 
@@ -176,6 +179,7 @@
   <label><input type="checkbox" id="everywhere-too"> Bundan sonra açacağım klasörlerde sorma</label>
   <button id="usefirm" class="main"></button><button id="nofirm" class="plain">Vazgeç</button>
 </dialog>
+<dialog id="soundsheet" aria-labelledby="soundname"></dialog>
 <dialog id="share" aria-labelledby="sharename"></dialog>
 <dialog id="rulesheet" aria-labelledby="rulename"></dialog>
 <dialog id="screen" aria-label="Film"><h2></h2><video controls playsinline></video><div class="row"></div></dialog>

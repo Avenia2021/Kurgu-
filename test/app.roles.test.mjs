@@ -27,7 +27,7 @@ describe('what each of them may do', () => {
   });
 
   test('drawing is open to those who edit, unless the user wants no code at all', () => {
-    const all = [['draw'], ['draw', 'sahne', 'export function draw() {}'], ['draw', 'sahne', 'make'], ['draw', 'sahne', 'swap', 'a', 'b'], ['draw', 'dik', 'like', 'sahne', '1080x1920']];
+    const all = [['draw'], ['draw', 'sahne', 'export function draw() {}'], ['draw', 'sahne', 'make'], ['draw', 'sahne', 'set', 'ten=#ff0000', 'boy=0.6'], ['draw', 'sahne', 'swap', 'a', 'b'], ['draw', 'dik', 'like', 'sahne', '1080x1920']];
     for (const role of ['editor', 'maker']) for (const args of all) assert.equal(may(role, args), 'draw', args.join(' '));
     for (const role of ['ideas', 'critic']) assert.match(may(role, ['draw', 'sahne', 'make']), /not open/);
     for (const args of all) assert.match(may('maker', args, { draws: false }), /the user wants no drawn scenes/);

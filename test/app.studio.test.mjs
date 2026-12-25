@@ -111,6 +111,22 @@ describe('films', () => {
     assert.equal(readStudio(dir).ideas[0].files.length, 1);
   }, { ideas: [idea('Bir'), idea('İki'), idea('Üç', { scenes: [] })], plan: [...MAKES, ['^The user has seen', 'SAY Kıstım', true]] }));
 
+  test('can be given hours, before and after they are done, and the user can say that it is enough', () => studio(async ({ dir, s, until, again, sent }) => {
+    await assert.rejects(async () => s.approve({ id: 'f1', effort: 5000 }), /1 to 720 minutes/);
+    await assert.rejects(async () => s.more({ id: 'f1', effort: 60 }), /not done yet/);
+    again([['^This film is finished', 'SAY WEAK: 1. Başı'], ['^The film is good enough', 'WAIT 900\nSAY Denedim'], ['^Here are two versions', 'SAY BETTER: SAME\\nWEAK: 1. Sonu'], ['^Make this film', CUT.replace('0-1', '0-4')], ...MAKES]);
+    await s.approve({ id: 'f1', effort: 60 });
+    await until(() => s.parts.ideas[0].turns?.round === 1 && s.parts.run?.step === 'raise');
+    await s.enough({ id: 'f1' });
+    await until(() => !s.parts.run);
+    const [f] = readStudio(dir).ideas;
+    assert.deepEqual([f.state, f.tour, f.effort], ['done', { rounds: 1, kept: 0 }, undefined]);
+    again([['^This film is finished', 'SAY NOTHING'], ...MAKES]);
+    await s.more({ id: 'f1', effort: 60 });
+    await until(() => !s.parts.run && readStudio(dir).ideas[0].state === 'done');
+    assert.equal(sent().filter((t) => /^Make this film/.test(t)).length, 1);
+  }, { ideas: [idea('Bir', { seconds: 4 })] }));
+
   test('Stop cuts it at once, and it goes on where it was', () => studio(async ({ dir, s, until, again }) => {
     await s.approve({ id: 'f1' });
     await until((x) => x.run?.doing);

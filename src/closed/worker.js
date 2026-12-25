@@ -1,6 +1,7 @@
 // Draws the frames that it is asked for, one after the other.
 import { craft } from './craft.js';
 import { kitOf, standStill } from './kit.js';
+import { picturesOf, piecesOf } from './pieces.js';
 
 const tell = postMessage.bind(globalThis);
 // It needs no place on the disk, and nobody who works for it.
@@ -9,22 +10,25 @@ for (const name of ['storage', 'storageBuckets', 'webkitTemporaryStorage']) dele
 
 let draw = null;
 let at = 'load';
-async function begin({ plan, uses }) {
+async function begin({ plan, things }) {
   const { w, h, clear } = plan;
   standStill();
   const film = await import('./film.js');
-  const { kit, anew } = kitOf({ ...plan, uses });
-  Object.assign(kit, craft(kit));
-  anew(0);
-  at = 'setup';
-  await film.setup?.(kit);
+  const { kit, anew } = kitOf({ ...plan, uses: picturesOf(plan.uses, things) });
   const canvas = new OffscreenCanvas(w, h);
   const x = canvas.getContext('2d', { alpha: clear, willReadFrequently: true });
+  const { drawer, settled } = piecesOf(plan, things);
+  Object.assign(kit, craft(kit), { piece: drawer(plan.uses, kit, x) });
+  anew(0);
+  at = 'setup';
+  await settled(() => film.setup?.(kit));
   draw = async (f) => {
     at = f;
-    x.reset();
-    anew(f);
-    await film.draw(x, kit.t, kit);
+    await settled(async () => {
+      x.reset();
+      anew(f);
+      await film.draw(x, kit.t, kit);
+    });
     const { buffer } = x.getImageData(0, 0, w, h).data;
     tell(buffer, [buffer]);
   };

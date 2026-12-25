@@ -17,13 +17,13 @@ addEventListener('message', ({ source, data }) => {
 const said = (what) => new Promise((done) => { heard = (data) => { if (what in data) done(data[what]); }; });
 
 // One who draws: it is asked for one frame after the other, and draws the next one while the last is handed in.
-async function hand(plan, frames, uses) {
+async function hand(plan, frames, things) {
   const it = new Worker('worker.js', { type: 'module' });
   let settle = () => {};
   const ask = (what) => new Promise((done) => { settle = done; it.postMessage(what); });
   it.onmessage = ({ data }) => { if (data?.error) wrong(data.error, data.error.at); else settle(data); };
   it.onerror = (e) => { e.preventDefault(); wrong({ message: e.message || 'the drawing broke off' }, 'load'); };
-  await ask({ plan, uses });
+  await ask({ plan, things });
   let before = null;
   for (const f of frames) {
     const data = await ask(f);
@@ -39,17 +39,17 @@ try {
   const first = said('film');
   document.documentElement.append(frame);
   const plan = await post('film', String(await first));
-  const [pictures, sounds] = [{}, {}];
-  await Promise.all(plan.uses.map(async ({ name, kind }, i) => {
+  const [things, sounds] = [[], []];
+  await Promise.all(plan.kinds.map(async (kind, i) => {
     const r = await fetch(`use/${i}`);
-    if (kind === 'picture') pictures[name] = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
-    else sounds[name] = await r.arrayBuffer();
+    if (kind === 'picture') things[i] = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
+    else sounds[i] = await r.arrayBuffer();
   }));
   await Promise.all([
-    ...plan.frames.map((frames) => hand(plan, frames, pictures)),
+    ...plan.frames.map((frames) => hand(plan, frames, things)),
     plan.sound && (async () => {
       const sound = said('sound');
-      frame.contentWindow.postMessage({ plan, pictures, sounds }, '*');
+      frame.contentWindow.postMessage({ plan, things, sounds }, '*');
       await post('sound', await sound);
     })(),
   ]);

@@ -255,9 +255,11 @@ describe('Claude in the background', { concurrency: 4 }, () => {
   // By then the number may belong to another program.
   test('what has ended by itself is not ended once more', async () => {
     const killed = [];
-    const c = openClaude({ program: STAND_IN, url: 'http://127.0.0.1:1/tool', key: 'k', model: 'opus', guide: 'x', cwd: tmpdir(), free: true, end: (pid) => killed.push(pid), emit() {} });
+    let died;
+    const gone = new Promise((r) => { died = r; });
+    const c = openClaude({ program: STAND_IN, url: 'http://127.0.0.1:1/tool', key: 'k', model: 'opus', guide: 'x', cwd: tmpdir(), free: true, end: (pid) => killed.push(pid), emit: (e) => { if (e.type === 'done') died(); } });
     c.say('DIE');
-    await new Promise((r) => { setTimeout(r, 1500); });
+    await gone; // on a busy computer it takes longer to begin than one would wait
     c.stop();
     await c.close();
     await new Promise((r) => { setTimeout(r, 3300); });

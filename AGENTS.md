@@ -223,7 +223,7 @@ Aşağısı `kurgu`nun kendisini geliştirenler için.
   orada sonraki tur bakar.
 - Hazır komutlar (`/izle`, `/kısalt`...) `tasks.mjs` içindedir, sayfa da onu yükler. Yazışmada kullanıcının yazdığı durur; asıl metni gönderilirken `meant` koyar (`desk.mjs` içindeki
   `ask`, döngüde `turnText`). Yeni komut listeye eklenir, başka yerde bir şey gerekmez.
-- `do`, `draft`, `draw` ve `idea` için gelen bir sözün bütününü saran tırnağı `permit` atar: kılavuzdaki komutlar kabuk için yazılıdır, ChatGPT tırnağı da gönderiyor.
+- `do`, `draft`, `draw`, `idea` ve `audio` için gelen bir sözün bütününü saran tırnağı `permit` atar: kılavuzdaki komutlar kabuk için yazılıdır, ChatGPT tırnağı da gönderiyor.
 - Sunucu hiçbir işi kendi yapmaz, `hands.ask(sıra, iş)` ile bir sürece verir; her iş türünün kendi sırası vardır. Süreç işini
   ancak hazır olduğunu söyleyince (`ready`) alır: açılırken vazgeçilen iş hiç başlamaz. Uzun sürebilen
   bir iş kısa olanlarla aynı sıraya konmaz: dosya okunurken düzeltme, küçük resimler ve Durdur beklemez. Durdur, `signal` ile yalnız
@@ -286,6 +286,13 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   yan yana, sırasız çizer. Aynı kod başka dosya verecekse `drawing.mjs` içindeki `MAKES` artırılır.
 - Çizimin hazır parçaları (`k.paper`, `k.cut`, `k.say`...) `src/closed/craft.js` içindedir, `help.mjs` anlatır, `guides.mjs` içindeki `EXAMPLE` gösterir: ChatGPT kuralı okuyunca
   değil, örneği görünce uyuyor. Birinin çizdiği değişirse `MAKES` artırılır. Çalışan kodu bozan `swap` geri alınır (`swapSeen`).
+- Çizimin ayarlarını (`export const knobs`) `knobs.mjs` kodu çalıştırmadan okur: yalnız düz değerler anlaşılır. Kapalı alan, kodun gerçekten verdiği adları okunanlarla karşılaştırır;
+  uymuyorsa hata verir. Değiştirilen değer koda değil `drawn.json`a yazılır (`setKnobs`), koddaki değer sonradan değişirse düşer (`keptAfter`): son söz, son yazanındır. Yalnız koddan farklı olan saklanır.
+- Çizimin içinde çizilen çizim (`uses = { adam: 'adam piece' }`, `k.piece`) `src/closed/pieces.js`tedir. Parça da yabancı koddur: sahnenin yanında, aynı çerçeve ve işçilerde çalışır, sahnede olmayan hiçbir şeyi
+  almaz; kurgu'nun kendi sayfası onu görmez. Parçanın kendi `uses`ı da çalıştırılmadan okunur, döngüyü `drawing.mjs` içindeki `pieceOf` baştan reddeder. `k.piece` bekleyemez: hazır olmayan parça istenince kare yarıda
+  kesilir, parça okunur, kare baştan çizilir (`settled`). `setup`ı olan parça her ayar takımı için ayrı modül olarak yüklenir, yoksa birinin hazırladığı ötekine karışırdı.
+- Parçalar `from.pieces` içindedir, iç içe olanlarla birlikte. Neyden yapıldığı çizmeye başlarken hesaplanır (`begin`): çizerken değişen ayar, biten çizimi eski sayar.
+- Pencerede ayarlar `app/drawer.js` ve `src/app/drawer.mjs`tedir. Denenen değer hiçbir yere yazılmaz (`picture`, kendi sırası `trial`); "Uygula" yazar, çizimi ve onu gösteren sahneleri yeniden yapar.
 - Yapılmış çizimin eskiyip eskimediğini `madeFrom` söyler: kod, tuval ve kullandığı kaynakların o günkü hali. Yeni bir şey sonucu değiştiriyorsa oraya
   girer. `drawn.json` yalnız `noting` içinde yazılır. Yapılamayacak olan (ad, açık dosya, klibin elinden gidecek resim) çizmeye başlamadan söylenir.
 - Süreç, altındakilerle birlikte numarasıyla kapatılır (`endTree`). Bu yüzden önce "bitti" denmez: kendiliğinden kapanan sürecin başlattıkları arkada kalır, numarası da o arada
@@ -295,6 +302,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Çizimin boyu tuvalinkidir; başka biçim için `like` ayrı bir çizim yapar, boyu `.kurgu/drawn.json` içinde durur. Çizilenler tanınacak çekim sayılmaz (`recorded`).
 - Bir filmin adımları `maker.mjs`, sıra ve döngü `src/app/studio.mjs` içindedir. Adım başlamadan `studyo.json`'a yazılır; yarıda kalan film
   oradan, aynı yazışmayla sürer. Aksilik `TROUBLE` koduyla, kullanıcının durdurması `STOPPED`, üretimi bitiren neden `HALT` ile gelir.
+- Süre verilen film (`effort`, dakika) `maker.mjs` içindeki `weigh` ve `raise` adımlarıyla döner: en iyi hali `rewind.mjs` `.kurgu/best` içinde bütünüyle saklar (çizimler ve kodları da), her turda
+  yeni biri iki hali hangisinin yeni olduğunu bilmeden karşılaştırır, daha iyi olmayan geri alınır. Süre yalnız çalışılan zamandır (`work.spent`).
 - İkinci izlemeyi filmi tanıyan yapar (`maker.mjs` içindeki `viewer`); araya kapanma ya da başka bir yapan girdiyse yenisi açılır ve her şey ona anlatılır.
 - Fikir iki cevapta istenir (`ideas.mjs` içindeki `first`): önce uzun liste (`sparks.mjs` içindeki `gather`), sonra eleme (`choose`). Tek mesajda istenince ChatGPT ilk
   aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir.
@@ -345,6 +354,20 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   ancak işi bitince bırakır (`over`). Windows'la başlama yalnız sayfadaki kutuyla açılır (`windows.startWithWindows`).
 - Sayfada hangi ekranın açık olduğunu `view.js` bilir. `share.js` hem yeni paylaşımın hem takvimdeki kaydın sayfasıdır: parçaları ayrı ayrı yenilenir,
   kullanıcının yazmakta olduğu form (`touched`) yerinde kalır. Düğmenin yazısı seçilen zamana göre değişir (`follow`), hemen paylaşan düğme bunu söyler.
+
+## Ses servisi
+
+- Söz, efekt ve müzik üreten servisle (ElevenLabs) yalnız `src/post/eleven.mjs` konuşur; başka bir servis aynı işlevleri olan başka bir dosyadır ve `src/app/sounds.mjs`in başında seçilir.
+  Dışarıya yalnız yazılan metin gider. Sınamalarda `test/stand-in-sounds.mjs` durur; gerçek servise hiçbir sınama gitmez.
+- Anahtar `sounds.json` içinde, Windows'a kilitli durur (`windows.seal`); paylaşma hesaplarının yanında değildir, takvim onu bilmez. Sayfa yalnız `sounds.parts`ı görür (`service`).
+  Servisin hata metni anahtarı tekrar edebilir, `bare` onu siler: hata `ask` ya da `why`dan geçmeden dışarı çıkmaz.
+- Her ses para yer. Üreten tek yer `bring`tir (`desk.mjs`); oraya ya kullanıcının paneldeki düğmesi (`makeSound`) ya da açık sorunun adıyla gelen "evet"i (`sound`, `mayBuy`) götürür. Her ses ayrı
+  sorulur, iki soru sıraya girer, eski "evet" yeni soruya geçmez. Kimse yokken (`alone`, döngüde `quiet`) cevap "hayır"dır.
+- Gönderilen istek geri alınmaz ve kendiliğinden yinelenmez: durdurulan yapay zekâ beklemez ama ses gelir ve listeye girer; kapanan Kurgu yoldakini bekler (`sounds.close`). Bağlantı koparsa kredi harcanmış
+  olabilir, hata bunu söyler. 401 hem yanlış anahtar hem biten kredi olabilir: `why` hesabı sorup ayırır, gövdeye bakmaz.
+- Ses, çekimlerin yanındaki `Sesler` klasöründedir (filmde de ana klasörde); neyden yapıldığı `sesler.json`dadır (`src/sounds.mjs`). Aynı metin, ses ve uzunluk oradan bulunur, para ödenmez, soru da
+  sorulmaz. Önce yazılabildiği denenir, sonra satın alınır.
+- `kurgu audio` bir sürece verilmez, `desk.mjs` yapar: anahtar pencerenin sürecinden çıkmaz. Terminalde yalnız pencereyi gösterir.
 
 ## Yapanlar
 

@@ -1,4 +1,4 @@
-// The line to the places where films are posted: one request at a time, with what stands in a file sent out of the file. Where
+// The line to the places where films are posted, and to the service that makes sounds (eleven.mjs): one request at a time, with what stands in a file sent out of the file. Where
 // something goes wrong it says whether the place can have heard of it: what has arrived must not be sent a second time.
 import { once } from 'node:events';
 import { createReadStream } from 'node:fs';
@@ -6,9 +6,10 @@ import { request as plainly } from 'node:http';
 import { request } from 'node:https';
 import { UserError } from '../errors.mjs';
 
-const PLACES = /^(?:[a-z\d-]+\.)*(?:facebook|googleapis|linkedin|tiktokapis)\.com$/;
+const PLACES = /^(?:(?:[a-z\d-]+\.)*(?:facebook|googleapis|linkedin|tiktokapis)\.com|api\.elevenlabs\.io)$/;
 const SILENT = 120_000; // so long nothing moves before it is given up
 const MOST = 5e6;
+const MOST_RAW = 100e6;
 
 // kind: 'login' (the key is not good any more), 'busy' (later it may work), 'net' (no answer) or 'no' (it does not want this).
 // arrived: whether the place can have heard of it.
@@ -22,6 +23,8 @@ function saidIn(data) {
   if (typeof data === 'string') return /^\s*</.test(data) ? '' : data;
   const e = data?.error ?? data;
   if (typeof e === 'string') return data.error_description ?? e;
+  const d = data?.detail;
+  if (d) return typeof d === 'string' ? d : d.message ?? d[0]?.msg ?? '';
   return e?.error_user_msg ?? e?.message ?? e?.debug_info?.message ?? data?.debug_info?.message ?? '';
 }
 const ENDED = [102, 190, 463, 467]; // of Meta
@@ -53,8 +56,9 @@ const lengthOf = (body) => body.reduce((n, p) => n + (Buffer.isBuffer(p) ? p.len
 
 // body: Buffers and { file, from, to } one after the other. what: the name of the place, for what is said when it fails.
 // good: answers besides 2xx that are none of failure. still: throws when the rest is not to go there any more; asked before every piece.
-// Returns { status, headers, data }.
-export async function call({ to, method = 'GET', headers = {}, json, form, body = [], what = 'the place', good = [], signal, still = () => {} }) {
+// silent: how long nothing may come before it is given up.
+// raw: what comes is a file and stays Buffers. Returns { status, headers, data }.
+export async function call({ to, method = 'GET', headers = {}, json, form, body = [], what = 'the place', good = [], raw = false, silent = SILENT, signal, still = () => {} }) {
   const url = new URL(to);
   if (url.protocol !== 'https:' || url.port || url.username || !PLACES.test(url.hostname)) throw new Refused(`${url.hostname} is not a place kurgu posts to`, { arrived: false });
   const standIn = process.env.KURGU_POST;
@@ -76,7 +80,7 @@ export async function call({ to, method = 'GET', headers = {}, json, form, body 
   };
   try {
     const req = standIn ? plainly(new URL(url.pathname + url.search, standIn), { ...options, headers: { ...options.headers, 'x-meant-for': url.host } }) : request(url, options);
-    req.setTimeout(SILENT, () => req.destroy(Object.assign(new Error('no answer'), { code: 'SILENT' })));
+    req.setTimeout(silent, () => req.destroy(Object.assign(new Error('no answer'), { code: 'SILENT' })));
     req.on('socket', (s) => s.once(standIn ? 'connect' : 'secureConnect', () => { arrived = true; }));
     const answered = new Promise((done, no) => { req.on('response', done); req.on('error', no); });
     // It may answer before it has heard all of it; the answer is what counts then.
@@ -84,7 +88,8 @@ export async function call({ to, method = 'GET', headers = {}, json, form, body 
     res = await answered;
     const parts = [];
     let size = 0;
-    for await (const p of res) { size += p.length; if (size > MOST) throw Object.assign(new Error('too long'), { code: 'LONG' }); parts.push(p); }
+    for await (const p of res) { size += p.length; if (size > (raw ? MOST_RAW : MOST)) throw Object.assign(new Error('too long'), { code: 'LONG' }); parts.push(p); }
+    if (raw && res.statusCode >= 200 && res.statusCode < 300) return { status: res.statusCode, headers: res.headers, data: Buffer.concat(parts) };
     const text = Buffer.concat(parts).toString('utf8');
     let data = text;
     if (/^\s*[[{]/.test(text)) try { data = JSON.parse(text); } catch { /* it stays text */ }

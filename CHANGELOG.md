@@ -3,6 +3,16 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.26.0 (2026-12-25)
+
+- **Saatlerce uğraşma:** Stüdyo'da filmin yanında süre seçersin: bir kez, 1 saat, 3 saat ya da sabaha kadar. Süre boyunca yeniden dener, filmi ilk kez gören biri eski ve yeni
+  hali karşılaştırır, yalnız daha iyisi kalır. "Bu yeter, bitir" ile erken bitirirsin. Biten bir filme de "Daha iyisini ara" diyebilirsin. Üst üste üç deneme daha iyi olmazsa erken biter.
+- **Ses üret:** Solda, dosyaların altında. Yazdığın sözü okutur, efekt ve müzik yapar. ElevenLabs hesabının anahtarını kendin girersin, şifreli durur. Yapay zekâ ses
+  önerebilir, ama her yeni ses için senin onayın gerekir. Aynı ses ikinci kez kredi yemez.
+- **Düzenlenebilir çizimler:** Soldaki bir çizime sağ tıklayıp "Düzenle" deyince renkleri, boyu ve öteki ayarları değişir; onu kullanan sahneler de yenilenir. "Canlandır"
+  onu sohbete koyar. Çizilen bir kişi ya da eşya başka sahnelerde yeniden kullanılabilir.
+- Yapay zekâların tek başına izleyebileceği kurulum anlatımı: `INSTALL.md`.
+
 ## 2.25.0 (2026-12-25)
 
 - **Soldaki dosyalara filtre:** Hepsi, Video, Foto, Ses, Çizim. Yalnız klasörde bulunan türler görünür.

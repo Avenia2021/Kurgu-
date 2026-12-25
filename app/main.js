@@ -9,6 +9,7 @@ import './studio.js';
 import './calendar.js';
 import { viewNow } from './view.js';
 import './files.js';
+import './sounds.js';
 
 const place = (dir) => dir.replace(/[\\/][^\\/]*$/, '');
 const folder = ({ dir, name, there }) => el('button', { type: 'button', disabled: !there, onclick: () => { $('#projects').hidden = true; act('open', { dir }); } }, name, el('small', {}, there ? place(dir) : 'klasör yerinde değil'));

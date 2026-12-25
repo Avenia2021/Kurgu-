@@ -305,7 +305,7 @@ const nameFrom = (url) => {
   const said = last.replace(/\.[a-z\d]{1,5}$/i, '');
   return safe(url.hash || !said ? `${url.hostname.replace(/^www\./, '').split('.')[0]} logo` : said);
 };
-const safe = (name) => name.replace(/[<>:"/\\|?*\p{C}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 60).trim().replace(/^(con|prn|aux|nul|com\d|lpt\d)$/i, '$1_') || 'dosya';
+export const safe = (name) => name.replace(/[<>:"/\\|?*\p{C}]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 60).trim().replace(/^(con|prn|aux|nul|com\d|lpt\d)$/i, '$1_') || 'dosya';
 export function checkName(name) {
   if (safe(name) !== name.trim()) fail(`--as "${name}": give a plain name, without a folder or an ending`);
   return name.trim();

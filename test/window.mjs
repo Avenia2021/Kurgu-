@@ -56,7 +56,8 @@ export async function attach(home, { width = 1280, height = 800, url } = {}) {
   };
   const until = async (fn, ...args) => {
     let last;
-    for (const end = Date.now() + 30_000; Date.now() < end;) {
+    // A whole film may be made while this waits, on a computer that has other things to do.
+    for (const end = Date.now() + 75_000; Date.now() < end;) {
       try { last = await evaluate(fn, ...args); if (last) return last; } catch (e) { last = e.message; }
       await sleep(40);
     }

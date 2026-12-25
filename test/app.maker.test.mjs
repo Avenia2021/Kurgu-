@@ -94,6 +94,35 @@ describe('a film', () => {
     ['^Look at this film', 'SAY NOTHING'],
     ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw', 'export function sound(a, k) { k.sfx(a, "thud", 1); }\nexport function draw')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
 
+  // Two versions are compared; what is not better is as if it had never been.
+  const LONG = (...plan) => [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ...plan];
+  test('that was given hours is tried again and again, and only what is better stays', () => studio(async ({ dir, make, told, sent, started, idea }) => {
+    await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
+    const [file] = await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'weigh', 'raise', 'weigh', 'raise', 'weigh', 'render', 'done']);
+    const texts = sent().map((n) => n.text);
+    const compared = texts.filter((t) => /^Here are two versions/.test(t));
+    assert.match(compared[0], /The tool shows only B[\s\S]*=== A ===[\s\S]*=== B ===/);
+    assert.match(compared[1], /The tool shows only A[\s\S]*tried already[\s\S]*=== A ===/);
+    const raises = texts.filter((t) => /^The film is good enough/.test(t));
+    assert.doesNotMatch(raises[0], /taken back/);
+    assert.match(raises[1], /taken back[\s\S]*Daha büyük olsun/);
+    assert.equal(idea().said, 'Azıcık');
+    assert.equal(file.seconds, 3.8); // 3.5 was not better, 3.8 was
+    assert.deepEqual([idea().tour, idea().effort, idea().work], [{ rounds: 2, kept: 1 }, undefined, undefined]);
+    assert.equal(started().length, 5, 'one who makes, one who looks first, and somebody new for every turn');
+    assert.equal(existsSync(join(dir, STUDIO, idea().folder, '.kurgu', 'best')), false);
+  }, { plan: LONG(['^This film is finished', 'SAY WEAK: 1. Başı zayıf'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.5')}\nSAY Kısalttım`],
+    ['^Here are two versions', 'SAY BETTER: A\\nWEAK: 1. Daha büyük olsun'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.8')}\nSAY Azıcık`], ['^Here are two versions', 'SAY BETTER: A\\nNOTHING']) }));
+
+  test('that was given hours goes out before they are over when nothing gets better any more', () => studio(async ({ dir, make, told, idea }) => {
+    await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
+    const [file] = await make();
+    assert.equal(steps(told).filter((s) => s === 'raise').length, 3);
+    assert.deepEqual([file.seconds, idea().tour], [4, { rounds: 3, kept: 0 }]);
+    assert.equal(idea().said, 'Film hazır'); // not what was said about an attempt that was thrown away
+  }, { plan: LONG(['^This film is finished', 'SAY WEAK: 1. Başı zayıf'], ['^The film is good enough', `${RUN('do', 'rm c1')}\nSAY Sildim`, true]) }));
+
   test('that nothing is wrong with is finished at once', () => studio(async ({ make, told, idea }) => {
     await make();
     assert.deepEqual(steps(told), ['make', 'critic', 'render', 'done']);

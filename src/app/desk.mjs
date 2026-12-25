@@ -33,7 +33,7 @@ import { inTurkish } from './turkish.mjs';
 const KEPT = 200; // messages of the talk that are kept
 const MAKES = ['render', 'photo', 'collage', 'get', 'frame', 'export']; // commands that leave a file for the user
 const DOING = {
-  watch: 'Neon izliyor, dinliyor', draw: 'Sahne çiziyor', listen: 'Konuşmaları yazıya döküyor', get: 'İnternetten alıyor',
+  audio: 'Ses hazırlıyor', watch: 'Neon izliyor, dinliyor', draw: 'Sahne çiziyor', listen: 'Konuşmaları yazıya döküyor', get: 'İnternetten alıyor',
   do: 'Kurguyu değiştiriyor', undo: 'Geri alıyor', redo: 'Yineliyor', ingest: 'Dosyaları okuyor', render: 'Son hali hazırlıyor',
   draft: 'İlk taslağı hazırlıyor', keep: 'Bu hali saklıyor', open: 'Saklanan hali açıyor', frame: 'Kapak karesi seçiyor', export: 'Dosyayı hazırlıyor',
   photo: 'Fotoğrafı kaydediyor', collage: 'Fotoğrafları birleştiriyor', transitions: 'Geçiş seçiyor', look: 'Karelere bakıyor', shots: 'Çekimleri inceliyor', best: 'En iyi anları arıyor', measure: 'Işığı ve renkleri ölçüyor', find: 'Aynı görüntüyü arıyor', repeats: 'Tekrarlara bakıyor', sync: 'Kayıtları eşliyor', fonts: 'Fontlara bakıyor', compare: 'Ne değiştiğine bakıyor', check: 'Kesimleri denetliyor', review: 'Videoyu baştan sona izliyor', words: 'Konuşulanları okuyor', show: 'Çizelgeye bakıyor', info: 'Dosyaya bakıyor',
@@ -62,9 +62,9 @@ const moved = () => Object.assign(new UserError('the timeline has changed in the
 // tell(part, value) passes on what changed. claude: how to start it, see openMaker; tool(run) gives it
 // the way to have commands run. home: where a talk that says nothing about it was held.
 // recycle(files) puts files into the recycle bin and says of each 'yes', 'no', or 'never' where that is not possible.
-// finished is told every film that is done.
+// finished is told every film that is done. sounds: the service that makes sounds (sounds.mjs).
 // alone: the studio works at it and nobody looks on: no preview is drawn, no question is asked, and onAnswer is told every answer.
-export async function openDesk(dir, { tell, claude: how, recycle, finished = () => {}, alone = false, onAnswer, awake = () => {}, minute = how.minute ?? 60_000 }) {
+export async function openDesk(dir, { tell, claude: how, recycle, sounds, finished = () => {}, alone = false, onAnswer, awake = () => {}, minute = how.minute ?? 60_000 }) {
   const home = rootOf(dir); // of a film the folder with the recordings, where the finished films lie
   const role = home === dir ? 'editor' : 'maker';
   const at = (...way) => join(dir, '.kurgu', ...way);
@@ -84,8 +84,12 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
     // draft: words the user wrote that were not sent any more
     // asking: what Claude wants Neon to watch, a source or 'tl', until the user has said yes or no
     neon: { allowed: isAllowed(at), asking: null },
+    // the drawing that the user has made anew, and how much of it is there
+    redraw: null,
     // asking: whether the model that writes down what is said may be fetched; share: how much of it is there, while it comes
     ear: { asking: false, share: null, size: MODEL.size },
+    // asking: the sound Claude wants made, until the user has said yes or no to it
+    sound: { asking: null },
     // drafted: the pictures that belong to the draft
     chat: { items: kept.items ?? [], busy: false, waiting: [], draft: kept.draft ?? '', drafted: kept.drafted ?? [] }, live: null,
   };
@@ -329,6 +333,30 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
   }
   const savedPhoto = (name) => (saved.has(name) ? join(dir, name) : fail(`no such file: ${name}`));
 
+  // ---- drawings that the user changes
+
+  let trying = null;
+  // A picture of one with other values. Only the last one that was asked for is of use; null when a newer one took its place.
+  function trial({ id, knobs }) {
+    trying?.abort();
+    trying = new AbortController();
+    return hands.ask('trial', 'trial', { id: String(id), set: knobs }, { signal: trying.signal }).catch((e) => { if (e.code === 'STOPPED') return null; throw e; });
+  }
+  let redrawing = null;
+  // Made in its lane, so it waits for what an AI draws just now. What was set stays, also when the making is stopped.
+  async function redraw({ id, knobs }) {
+    if (redrawing) fail('a drawing is being made already');
+    trying?.abort();
+    redrawing = new AbortController();
+    set('redraw', { id, share: 0 });
+    byHand.push(`set the knobs of the drawing ${id}: ${Object.entries(knobs ?? {}).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    const onProgress = (x) => { const share = Math.floor(x * 100) / 100; if (share > parts.redraw?.share) set('redraw', { id, share }); };
+    try { return await hands.ask('draw', 'redraw', { id: String(id), set: knobs }, { signal: redrawing.signal, onProgress }); } finally {
+      redrawing = null;
+      if (!closed) { set('redraw', null); await reload().catch(() => {}); }
+    }
+  }
+
   // Files that were made stand in the talk by their names, from the folder on. Only what stands there can be opened from
   // the window, and only while it lies in the folder.
   const madeOf = (files) => [...new Set(files)].map((f) => ({ name: relative(dir, f) }));
@@ -535,7 +563,7 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
   const WAITS = 'Senden cevap bekliyor';
   function whisper(live) {
     // As long as a question is open, that is what everything waits for.
-    latest = question || parts.ear.asking ? { ...live, doing: WAITS } : live;
+    latest = question || parts.ear.asking || parts.sound.asking ? { ...live, doing: WAITS } : live;
     if (quiet) return;
     set('live', latest);
     quiet = setTimeout(() => { quiet = null; if (parts.live && latest !== parts.live) set('live', latest); }, 70);
@@ -635,6 +663,72 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
     return model;
   }
 
+  // A sound is paid for by the user, so each one needs their click, which names the question it answers. One is asked for after the other.
+  const NO_SOUND = 'the user does not want this sound made; do not ask for another one in this answer, and go on without it';
+  const NOBODY = 'every new sound costs the user something and needs their yes, and nobody is here to give it; go on with the recordings, "sound" and drawn music';
+  let answerSound = null;
+  let soundsAsked = Promise.resolve();
+  function mayBuy(order, mine) {
+    const next = soundsAsked.then(() => {
+      const { signal } = mine.stop;
+      if (signal.aborted || mine.mute || alone || parts.chat.loop?.quiet) return false;
+      return new Promise((done) => {
+        const id = randomBytes(6).toString('hex');
+        const over = (yes) => {
+          settled();
+          signal.removeEventListener('abort', no);
+          answerSound = null;
+          mine.mute = !yes;
+          if (!closed) { set('sound', { asking: null }); if (work === mine) whisper({ text: parts.live?.text ?? '', doing: DOING.audio }); }
+          done(yes);
+        };
+        const no = () => over(false);
+        const settled = unlessNobody(no);
+        signal.addEventListener('abort', no, { once: true });
+        answerSound = { id, over };
+        sounds.look().catch(() => {}); // the question says how much is left
+        set('sound', { asking: { id, kind: order.kind, text: order.text, voice: order.voice?.name ?? null, seconds: order.seconds } });
+        if (work === mine) whisper({ text: parts.live?.text ?? '', doing: WAITS });
+      });
+    });
+    soundsAsked = next.catch(() => {});
+    return next;
+  }
+  // Has it made, unless it is there already, and reads it in. The sounds of a film lie with the recordings, where the next film finds them.
+  let bringing = 0;
+  async function bring(order) {
+    bringing += 1;
+    try {
+      const made = await sounds.make(home, order);
+      if (closed) return made; // it lies in its folder, and is found there when it is asked for again
+      try {
+        const { id } = await hands.ask('read', 'add', { file: made.file });
+        await reload();
+        lookAround();
+        return { ...made, id };
+      } catch (e) { if (closed) return made; throw e; }
+    } finally { bringing -= 1; }
+  }
+  async function audio({ words: [kind, text], opts }, mine) {
+    if (!sounds) fail(NOBODY);
+    if (kind === 'voices') return (await sounds.voices()).map((v) => [v.name, v.id, v.about].filter(Boolean).join(' | '));
+    const { signal } = mine.stop;
+    const wish = { kind, text, voice: opts.voice, seconds: opts.seconds };
+    let order = sounds.known(home, wish);
+    if (!order) {
+      if (alone || parts.chat.loop?.quiet) fail(NOBODY);
+      order = await sounds.order(wish);
+      if (!sounds.known(home, order) && !await mayBuy(order, mine)) fail(signal.aborted ? 'the user stopped this' : NO_SOUND);
+    }
+    if (signal.aborted) fail('the user stopped this');
+    // What is paid for is made to its end, but nobody who was stopped waits for it.
+    const stop = new Promise((_, no) => { signal.addEventListener('abort', () => no(new UserError('the user stopped this')), { once: true }); });
+    const { file, old, id } = await Promise.race([bring(order), stop]);
+    mine.files.push(file);
+    const source = parts.board.sources.find((s) => s.id === id);
+    return [`${old ? 'this sound is here already, nothing was paid' : 'made'}: ${basename(file)}`, `${id}${source ? `, ${source.dur.toFixed(1)}s` : ''}; lay it under the film with: do "music ${id}"`];
+  }
+
   // Runs a command Claude wants run.
   function command(args) {
     const mine = work;
@@ -659,6 +753,7 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
         mine.before ??= lastText({ at });
         mine.after ??= shapeless(mine.before);
       }
+      if (name === 'audio') return toContent({ code: 0, lines: await audio(plan, mine) }, dir);
       // Where the program is missing there is nothing to agree to; the command says so.
       if (name === 'watch' && findAgy() && !await mayWatch(plan.words, mine)) return refuse(signal.aborted ? 'the user stopped this' : DECLINED);
       if (name === 'listen' && !hasModel() && !await fetchedModel(mine)) return refuse(signal.aborted ? 'the user stopped this' : NO_MODEL);
@@ -728,8 +823,10 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
     return { ...more, n: parts.board.n };
   };
   return {
-    dir, parts, add, fileOf, remove, media, final, still, savePhoto, savedPhoto, madeFile,
+    dir, parts, add, fileOf, remove, media, final, still, trial, redraw, savePhoto, savedPhoto, madeFile,
     fonts: () => hands.ask('strips', 'fonts'),
+    knobs: ({ id }) => hands.ask('edit', 'knobs', { id: String(id) }),
+    stopRedraw() { redrawing?.abort(); },
     async edit({ ops, base }) {
       const r = await changing('do', { ops: String(ops), base });
       byHand.push(String(ops));
@@ -807,6 +904,13 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
     },
     // Whether the model may be fetched. A yes counts only for a question that is still open.
     ear({ yes }) { allowModel?.(yes === true); },
+    // Whether the sound that is asked for may be made. Which one is said along: the next question may be open by the time they answer.
+    sound({ id, yes }) { if (answerSound && answerSound.id === id) answerSound.over(yes === true); },
+    // What the user has made in the panel; their click there is the yes.
+    async makeSound(wish) {
+      const { file, old } = await bring(await sounds.order(wish));
+      return { name: basename(file), old };
+    },
     // pictures: those that lie in the box and are not sent yet.
     newChat({ pictures = [] } = {}) {
       if (parts.chat.busy) return;
@@ -819,7 +923,7 @@ export async function openDesk(dir, { tell, claude: how, recycle, finished = () 
     },
     // What runs that closing the window must not end, in words for the user.
     get doing() {
-      return [parts.chat.loop && 'sohbette döngü sürüyor', !parts.chat.loop && parts.chat.busy && `${namesOf(talk.by).name} çalışıyor`, parts.reading.some((r) => !r.error) && 'dosyalar ekleniyor', making() && 'videonun son hali hazırlanıyor', throwing && 'dosyalar siliniyor'].filter(Boolean);
+      return [parts.chat.loop && 'sohbette döngü sürüyor', !parts.chat.loop && parts.chat.busy && `${namesOf(talk.by).name} çalışıyor`, parts.reading.some((r) => !r.error) && 'dosyalar ekleniyor', making() && 'videonun son hali hazırlanıyor', bringing && 'ses üretiliyor', redrawing && 'çizim yenileniyor', throwing && 'dosyalar siliniyor'].filter(Boolean);
     },
     async close() {
       if (work) {

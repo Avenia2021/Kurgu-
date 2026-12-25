@@ -234,6 +234,9 @@ clear
   shows, change with `draw masal swap`, then `draw masal make` and `add masal 0-6`. With `clear: true` it lies over a clip: `over masal 0-6 at=2
   pos=center size=100`. For music without a picture export only `sound`, then `music melodi`. Ease every movement, keep to a few colours, one
   light, some grain; plain boxes with text look like a slide. For another shape of the video: `draw masal_dik like masal 1080x1920`.
+  Somebody or something that comes again is a drawing of its own, see-through, with `knobs` (colours, sizes) that the user can turn in the
+  window, or you with `draw adam set ten=#ff0000`; scenes take it with `uses = { adam: 'adam piece' }` and `k.piece('adam', ...)`. When it
+  changes, the scenes with it are old: `kurgu draw` lists them, make them again.
 - By what is said instead of by times: `add cekim saying='ilk parça ... gönderiyoruz'` takes that sentence, `cut saying='...'` takes
   it out. The words have to be written down (`kurgu listen cekim`). The answer tells when it is said more than once.
 - Another picture for the same place: `replace c3 drone 4` keeps the length, the fade, how loud it is and the titles over it.
@@ -327,6 +330,10 @@ clear
   `kurgu get https://example.com/logo.svg --as logo` saves one, reads it in and shows it. Look: is it the right one, sharp,
   clear around the edges? A logo on a white box is no use on a video; look for an SVG or a PNG, or take the white away
   with `key=#ffffff`. Tell the user where it comes from, and take of music, pictures and films only what may be used freely.
+- A voice that speaks a text, a small sound or music that is not there: `kurgu audio say "Bugün denizdeyiz." --voice Ada`, `kurgu audio effect "eski bir kapı gıcırdıyor" --seconds 2`,
+  `kurgu audio music "sakin gitar" --seconds 30`, `kurgu audio voices`. ElevenLabs makes it, and it costs the user credit: it works only
+  in the window, where the user says yes to each one. From a terminal, tell the user to press "Ses üret" there (`kurgu app`); what they make
+  lies in the folder `Sesler`, and `kurgu ingest Sesler` reads it in. Never ask for their key.
 - Logo: `over logo pos=topright size=12% opacity=80%` stays to the end of the video. On full-screen
   vertical video top and bottom already leave room for the buttons of phone apps.
 - A second video in a corner (a face over a screen recording): `over kamera 10-25 at=4 pos=bottomright size=30%`.

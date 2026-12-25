@@ -18,6 +18,7 @@ export const HELP = {
   transitions [<clip>] [<style> ...]  ways from one clip to the next, each drawn over a cut of the video
   words [<source>|tl]           what is said, if a subtitle file lies beside the source
   listen [<source> ...|all]    writes down what is said, on this computer; captions are made of it
+  audio say|effect|music "..."  spoken words, a small sound or music, made by a service the user pays for
   watch [<source>|tl] [<range>] Neon watches and hears it: who says what and how, sounds, what happens
   do "<op>; <op>; ..."          edit; all operations are listed in: kurgu help do
   check                         look at every cut, warn about cuts inside speech
@@ -614,6 +615,26 @@ noise is loud, words may be missing; read the words before you use them, and put
   kurgu listen cekim
   kurgu listen all --language tr`,
 
+  audio: `kurgu audio say "<words>" --voice <voice>
+kurgu audio effect "<what it sounds like>" [--seconds <n>]
+kurgu audio music "<what it is like>" [--seconds <n>]
+kurgu audio voices
+
+Has a sound made by ElevenLabs, with the account of the user, and reads it in. Only these words go there, nothing of a
+recording. It costs the user credit, so it works only in the window of kurgu: there the user reads the text and says yes to
+each one with a click. The key lies there, too; never ask for it, and never let it be written in a talk. From a terminal
+this command only says so.
+What is made lies in the folder "Sesler" beside the recordings; which words, voice and length it was made of stands in
+"sesler.json" there. The same words with the same voice and length are found again and cost nothing.
+say      speaks the words, 10000 letters at most
+effect   a small sound, 0.5 to 30 seconds
+music    without singing, 3 to 300 seconds, 30 if nothing is said. To use it for business the user needs a paid plan there
+voices   the voices of the user, each with its id
+--voice    the name of a voice or its id
+--seconds  how long the sound or the music lasts
+  kurgu audio say "Bugün denizdeyiz." --voice Ada
+  kurgu audio effect "eski bir kapı gıcırdıyor" --seconds 2`,
+
   watch: `kurgu watch [<source>|tl] [<range>] ["<question>"] [--new]
 kurgu watch --allow | --forbid
 
@@ -664,13 +685,15 @@ contrast; from 4.5 on small words can be read, from 3 on large ones.
   kurgu palette logo
   kurgu palette c3`,
 
-  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>]
+  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' | set <knob>=<value> ... | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>]
 
 Scenes that no camera filmed, and music: you write JavaScript, kurgu draws it frame by frame and the film becomes a source like any
 other. The code runs in a closed area: no internet, no files, no other program. It is kept in cizim/<name>.js; a name has at most 24 letters.
   kurgu draw                       the drawings there are, and which changed since they were made
   kurgu draw masal '<code>'        writes the code (or -f masal.js) and shows five moments of it
   kurgu draw masal swap 'a' 'b'    puts b where a stands, which has to be there exactly once, and shows it
+  kurgu draw masal                 shows five moments, and its knobs as they are set
+  kurgu draw masal set ten=#ff0000 boy=0.6   turns its knobs and shows it; the code stays as it is. The user can do the same in the window
   kurgu draw masal look 0 1.5 3    shows these seconds
   kurgu draw masal make            draws the whole film; then: kurgu do "add masal 0-6". Made again, it stays where it is in the video
   kurgu draw masal_dik like masal 1080x1920   the same scene in another shape, as a drawing of its own; the first stays as it is. Say it once
@@ -680,6 +703,8 @@ The code is a module and exports:
   export const film = { seconds: 6 };       at most 180. size: [1080, 1080] if not the canvas; clear: true for a see-through one,
                                             to lie over a clip: kurgu do "over masal 0-6 at=2 pos=center size=100"
   export const uses = { ucak: 'img_1742', an: 'ucus 3.5', ses: 'ucus 3-5 sound' };   photos, single moments and sounds of the project
+  export const knobs = { ten: '#e8a04c', boy: [0.45, 0.2, 0.9], yuru: true, ad: 'Pofuduk' };   what the user may change later without you: a colour,
+                                            a number [now, least, most], yes or no, a text. Plain values only; draw with k.knobs.ten, k.knobs.boy
   export async function setup(k) {}         before the first frame and before the sound; keep what takes long to prepare in variables of the module
   export function draw(x, t, k) {}          x: a canvas (2d) of k.w by k.h, empty in every frame; t: the second
   export async function sound(a, k) {}      a: an OfflineAudioContext as long as the film; connect to a.destination. Without draw it is music
@@ -702,6 +727,10 @@ carried from one to the next. There is no page, so no document: another canvas i
   k.shake(x, t, 8.5, { size: 0.02 })   a blow at second 8.5: before anything is drawn; the edge of the picture never opens
   k.sfx(a, 'hop', 3.2, 0.8)   in sound(): hop land coin thud creak crunch paper win lose meow, at this second
   k.tune(a, 'C4 E4 G4 - C5:2', { from: 0, beat: 0.25, vol: 0.4, type: 'triangle' })   a melody; - is a rest, :2 lasts two beats
+  k.piece('adam', { t, x: 0.3, y: 0.9, h: 0.6, turn: 1, knobs: { ten: '#3a7' } })   another drawing, live, at second t of its own: x, y is the middle of its
+                         lower edge, h how high its whole picture is, both parts of the frame like at and tall; with
+                         uses = { adam: 'adam piece' }. Draw such a piece with clear: true and a size: [600, 900] that it fills. Its sound is not heard.
+                         A drawing cannot use one that uses it. When the piece changes, the scenes with it have to be made again
   k.uses.ucak            a picture: x.drawImage(k.uses.ucak, 0, 0, w, h). A sound: s.buffer = k.uses.ses
 All fonts of the computer can be used (kurgu fonts), and WebGL on an OffscreenCanvas made in setup, though slowly. Moving video cannot be used in it:
 lay a see-through drawing over the clip instead. --w: how wide the picture of the moments is.

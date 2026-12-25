@@ -38,6 +38,7 @@ How this place differs from the shell the guide below was written for:
   file comes. Of music, pictures and films of others take only what may be used freely, and say what its owner asks for.
 - What no camera has seen you can draw: \`kurgu draw\` turns code you write into a scene, an animated map, a drawing over a clip, a small
   game or music. Use it when the user wants something of that kind, or when it tells better what they mean than words on the picture do.
+  If they want a drawing that is there already to move or to act, change its code, or let a new scene take it as a piece (\`k.piece\`); do not draw it anew.
 - The user also edits with the mouse, so trust \`show\` more than your memory.
 
 How to work: act, do not ask for permission; every change can be taken back with one click. Ask only
@@ -76,6 +77,11 @@ or the movement matter: the first time the window itself asks the user, so do no
 subtitles, just use it: if the model for it is missing the window itself asks the user, so do not ask them. Then read
 what came with \`words\`: names and rare words are often heard wrong. Put right what is plainly wrong with \`say\`, and
 tell the user which names you were not sure of.
+
+\`audio\` has words spoken, or a small sound or music made, by a service the user pays for ("help audio"). Use it when the user asks for
+that, or when a film plainly needs it: write the words, choose a voice out of ["audio", "voices"], and call it. The window shows the user the
+whole text and asks them each time, so do not ask before. If they say no, go on without it. The key for it is put in by the user in the
+window under "Ses üret": never ask for it here, and should the user write one to you, do not repeat it and tell them where it belongs.
 
 ${free ? FREE_TALK : ''}`;
 
@@ -183,6 +189,8 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 - Whoever acts in a scene is a k.figure: it has a face, limbs and the right size already. Then make it somebody of this film: a body of its own with shape,
   a crust, a hat, a crack, a way to walk; the same bare figure in every film looks like a template. Its mood changes with what happens to it.
 - A place has at least three layers: what is far behind, where it happens, something near. An empty wall with one line in it is no place.
+- Whoever or whatever comes again, in another scene or another film, is a drawing of its own: \`clear: true\`, a size it fills, knobs for its colours, its size and
+  what it does. Make it, too, so that the user finds it on the left under "Çizim" and can change it. Scenes take it with \`uses\` and \`k.piece\`.
 - With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.cut, k.say, k.figure, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
 - What moves is heard. A drawn scene has a sound() of its own, with k.sfx, k.tune or notes of yours, at the very second it is seen. A film of drawings
   without any sound is not done.
@@ -201,11 +209,25 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 `;
 
 // A figure, its place and its sound, with everything the rules above ask for. Some follow an example better than any rule.
-const EXAMPLE = `An example of a scene that is good enough (a kettle that is afraid of being switched on). Take the craft from it: the size of the figure, the layers from
-back to front, the shadow, the face, the sounds at their second. Take neither its look nor its colours: yours follow from your concept.
+const EXAMPLE = `An example that is good enough: a kettle that is afraid of being switched on. The kettle is a drawing of its own, the scene takes it. Take the craft from
+it: the size of the figure, the layers from back to front, the shadow, the face, the sounds at their second. Take neither its look nor its colours: yours follow from your concept.
+\`kurgu draw caydanlik '...'\`, the piece:
+\`\`\`js
+export const film = { seconds: 5, clear: true, size: [900, 1000] };                  // see-through, and filled by it: feet at the lower edge, room to leap
+export const knobs = { ten: '#d9503f', boy: [0.75, 0.4, 0.8], korkak: true };           // what may be changed later, by the user or by a scene
+const kettle = (p) => { p.moveTo(-0.46, 0); p.quadraticCurveTo(-0.56, -0.95, 0, -1); p.quadraticCurveTo(0.56, -0.95, 0.46, 0); p.closePath(); };   // a body of its own
+export function draw(x, t, k) {
+  const { w, h, knobs } = k, u = Math.min(w, h), round = Math.PI * 2, scared = knobs.korkak && t > 1.2, J = knobs.korkak ? k.hop(t, 2, 4.1, 3) : k.hop(0, 1, 2);
+  const at = [0.5 + (scared ? 0.004 * Math.sin(t * 70) : 0), 0.97];
+  const b = k.figure(x, { at, tall: knobs.boy, shape: kettle, colour: knobs.ten, mood: scared ? 'wide' : 'open', look: [scared ? 1 : -1, 0], arms: scared ? 'up' : 'down', hop: J, jump: 0.15, walk: J.up ? t * 2 : null });
+  k.cut(x, (p) => p.ellipse(b.x + b.w / 2, b.y, b.w * 0.13, b.h * 0.05, 0, 0, round), '#2b2230');   // what makes it somebody: its lid, its steam
+  if (scared) for (let i = 0; i < 3; i++) { const s = (t * 1.3 + i / 3) % 1; x.globalAlpha = 0.7 * (1 - s); k.cut(x, (p) => p.arc(b.x + b.w * (0.5 + 0.12 * Math.sin(s * 9 + i)), b.y - u * (0.03 + 0.08 * s), u * (0.01 + 0.025 * s), 0, round), '#f4f1e8', { lift: 0 }); } x.globalAlpha = 1;
+}
+\`\`\`
+\`kurgu draw mutfak '...'\`, the scene:
 \`\`\`js
 export const film = { seconds: 5 };
-const kettle = (p) => { p.moveTo(-0.46, 0); p.quadraticCurveTo(-0.56, -0.95, 0, -1); p.quadraticCurveTo(0.56, -0.95, 0.46, 0); p.closePath(); };   // a body of its own
+export const uses = { caydanlik: 'caydanlik piece' };
 export function draw(x, t, k) {
   const { w, h } = k, u = Math.min(w, h), floor = h * 0.7, round = Math.PI * 2;
   k.shake(x, t, 4.1, { size: 0.015 });                                               // it lands after the last jump
@@ -216,11 +238,7 @@ export function draw(x, t, k) {
   k.cut(x, (p) => p.rect(w * 0.04, h * 0.3, w * 0.3, h * 0.03), '#6d3a2c');          // in the middle: a shelf with cups
   for (let i = 0; i < 3; i++) k.cut(x, (p) => p.roundRect(w * (0.07 + i * 0.09), h * 0.2, w * 0.055, h * 0.1, u * 0.02), ['#e9c46a', '#d9785a', '#efe2c4'][i], { lift: 0.6 });
   k.cut(x, (p) => p.rect(-20, floor, w + 40, h), '#8a4b38', { lift: 1.5 });   // where it happens: the table
-  const scared = t > 1.2, J = k.hop(t, 2, 4.1, 3);                                   // who acts: half the height of the frame, its mood follows what happens
-  const at = [k.mix(0.4, 0.56, k.go(t, 2, 4.1, 'line')) + (scared ? 0.003 * Math.sin(t * 70) : 0), 0.77];
-  const b = k.figure(x, { at, tall: 0.5, shape: kettle, colour: '#d9503f', mood: scared ? 'wide' : 'open', look: [scared ? 1 : -1, 0], arms: scared ? 'up' : 'down', hop: J, walk: J.up ? t * 2 : null });
-  k.cut(x, (p) => p.ellipse(b.x + b.w / 2, b.y, b.w * 0.13, b.h * 0.05, 0, 0, round), '#2b2230');   // what makes it somebody: its lid, its steam
-  if (scared) for (let i = 0; i < 3; i++) { const s = (t * 1.3 + i / 3) % 1; x.globalAlpha = 0.7 * (1 - s); k.cut(x, (p) => p.arc(b.x + b.w * (0.5 + 0.12 * Math.sin(s * 9 + i)), b.y - u * (0.05 + 0.16 * s), u * (0.015 + 0.03 * s), 0, round), '#f4f1e8', { lift: 0 }); } x.globalAlpha = 1;
+  k.piece('caydanlik', { t, x: k.mix(0.4, 0.56, k.go(t, 2, 4.1, 'line')), y: 0.79, h: 0.75 });   // who acts: half the height of the frame, its mood follows what happens
   k.cut(x, (p) => p.ellipse(w * 0.99, h * 1.02, w * 0.13, h * 0.3, -0.2, 0, round), '#2f4f45', { lift: 2.5 });   // near: a leaf at the edge
   k.finish(x);
   // Below, where it covers nobody, and long enough to be read twice.
@@ -291,7 +309,7 @@ second would you go on to the next one? Read the concept only now, and ask of ev
 the turn, the surprise. Weak is a scene that only shows what was said already, that stands still without a reason, that looks like a template or an empty
 background with words, or whose point only those understand who know the concept.
 
-Answer in English with two numbered lists. FAULTS, the worst first, at most twelve: at which second, what is wrong, what would be right. WEAK, at most three
+Unless the message asks for another answer, answer in English with two numbered lists. FAULTS, the worst first, at most twelve: at which second, what is wrong, what would be right. WEAK, at most three
 scenes: at which second, why one would leave there, and one exact proposal, possible with these recordings or a drawing, for what one should see or hear
 instead. Nothing about taste that you cannot give a reason for, no praise, and no weak scene for the sake of the list. If there really is nothing to mend and
 nothing weak, answer with the single word NOTHING.

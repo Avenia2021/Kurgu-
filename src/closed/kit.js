@@ -34,10 +34,11 @@ function noise(x, y = 0, z = 0) {
 
 // anew() is called before every frame: rnd() then gives the same row of numbers again, so that things stay where they are.
 // rnd(n) is the number that belongs to n: rnd(k.f) is another one in every frame.
-export function kitOf({ w, h, fps, seconds, uses }) {
+// knobs: the settings the code names, as they are set.
+export function kitOf({ w, h, fps, seconds, uses, knobs = {} }) {
   let next = chance(2);
   const kit = {
-    w, h, fps, seconds, uses, f: 0, t: 0, ease, noise,
+    w, h, fps, seconds, uses, knobs, f: 0, t: 0, ease, noise,
     rnd: (n) => (n === undefined ? next() : chance(Math.round(n * 1000) + 3)()),
     mix: between,
     // How far something is that goes from second a to second b, 0 to 1.

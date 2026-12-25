@@ -3,6 +3,8 @@ import { $, act, clamp, clock, el, nameOf, popup } from './tools.js';
 import { edit, on, state } from './store.js';
 import { forget, onPictures, thumb } from './pictures.js';
 import { player } from './player.js';
+import { begin } from './chat.js';
+import { openDrawer } from './drawer.js';
 import { carry, choose, marked, onChoice, reach, toggle } from './timeline.js';
 
 // Opens a file in the middle.
@@ -35,7 +37,13 @@ function choices(e, what, source) {
   e.preventDefault();
   menu.hidden = true;
   const item = (text, onclick) => el('button', { type: 'button', class: 'plain', onclick }, text);
+  // What was drawn can be turned and be asked to move.
+  const its = list.length === 1 && source.drawn && !lost ? [
+    item('Düzenle…', () => { menu.hidden = true; openDrawer(source); }),
+    source.kind !== 'audio' && item('Canlandır', () => { menu.hidden = true; show(source); begin('Bunu canlandır: '); }),
+  ] : [];
   menu.replaceChildren(...[
+    ...its,
     !lost && item('Klasörde göster', () => { menu.hidden = true; act('showFile', { dir: state.house.open, ...what }); }),
     item(list.length > 1 ? `Seçili ${list.length} dosyayı sil…` : lost ? 'Listeden kaldır…' : 'Sil…', () => { ask(list); place(e); }),
   ].filter(Boolean));
@@ -108,6 +116,11 @@ let folder = null;
 on(['house'], () => { if (state.house?.open !== folder) { folder = state.house?.open ?? null; menu.hidden = true; forget(); drawn = ''; only = null; } });
 onPictures(() => { for (const li of $('#sources').children) { const c = $('canvas', li); const s = state.board?.sources.find((x) => x.id === li.dataset.id); if (c && s) thumb(s, c); } });
 on(['board', 'reading'], draw);
+on(['redraw'], () => {
+  const { id, share } = state.redraw ?? {};
+  const say = id && $(`#sources li[data-id="${id}"] div > span:last-child`);
+  if (say) say.textContent = `yenileniyor, %${Math.round(share * 100)}`; else { drawn = ''; draw(); }
+});
 
 on(['reading'], () => {
   $('#reading').replaceChildren(...state.reading.map((r) => el('li', { title: r.name }, el('b', {}, nameOf(r.name)),

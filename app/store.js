@@ -1,7 +1,7 @@
 // What the server told last, and the way to change the timeline.
 import { $, post, toast } from './tools.js';
 
-export const state = { house: null, board: null, preview: null, reading: [], found: [], final: null, chat: null, live: null, neon: null, ear: null, studio: null, calendar: null };
+export const state = { house: null, board: null, preview: null, reading: [], found: [], final: null, chat: null, live: null, neon: null, ear: null, sound: null, service: null, redraw: null, studio: null, calendar: null };
 const hearers = [];
 
 // Calls fn when one of these parts changed.

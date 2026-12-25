@@ -6,6 +6,7 @@ import { fail } from '../errors.mjs';
 import { inside } from '../inside.mjs';
 import { parseOps } from '../ops.mjs';
 import { DONE } from '../project.mjs';
+import { KINDS } from '../sounds.mjs';
 
 export const TOOL = {
   name: 'kurgu',
@@ -18,6 +19,7 @@ const LANES = {
   do: 'edit', undo: 'edit', redo: 'edit', keep: 'edit', open: 'edit', draft: 'draft', frame: 'eyes', export: 'eyes', ingest: 'read', get: 'net', render: 'final',
   listen: 'ear', watch: 'neon', photo: 'eyes', collage: 'eyes', palette: 'eyes', cube: 'eyes', look: 'eyes', shots: 'eyes', best: 'eyes', measure: 'eyes', find: 'eyes', repeats: 'eyes', sync: 'eyes', fonts: 'eyes', transitions: 'eyes', compare: 'eyes', check: 'eyes', review: 'eyes', show: 'eyes', words: 'eyes', log: 'eyes', sources: 'eyes', info: 'eyes', help: 'eyes',
   know: 'eyes', idea: 'eyes', draw: 'draw',
+  audio: 'service', // no process does it: the key stays with the window, see desk.mjs
 };
 // The Claudes of the studio do one thing each. What is not named here is open to nobody but the one the user talks with.
 const LOOKS = ['look', 'shots', 'measure', 'words', 'show', 'sources', 'info', 'help', 'know', 'idea', 'listen', 'watch', 'review', 'check', 'repeats', 'find'];
@@ -38,7 +40,7 @@ export function permit(args, dir, { knows = () => false, role = 'editor', alone 
   if (!Array.isArray(args) || !args.length || args.some((a) => typeof a !== 'string')) fail('args has to be a list of strings, the words of one command, e.g. ["do", "rm c2"]');
   const bare = args[0] === 'kurgu' ? args.slice(1) : args;
   // Operations, code and JSON never begin with a quote: those around them are the ones of a shell.
-  const line = ['do', 'draft', 'draw', 'idea'].includes(bare[0]) ? bare.map((a) => a.trim().replace(/^(['"])([\s\S]+)\1$/, '$2')) : bare;
+  const line = ['do', 'draft', 'draw', 'idea', 'audio'].includes(bare[0]) ? bare.map((a) => a.trim().replace(/^(['"])([\s\S]+)\1$/, '$2')) : bare;
   const { folder, name, words, opts } = parseCommand(line);
   if (folder) fail('-C is not open here; commands run in the folder of the window');
   if (!OPEN[role].includes(name)) fail(`${name} is not open here (commands: ${OPEN[role].join(', ')})`);
@@ -66,6 +68,7 @@ export function permit(args, dir, { knows = () => false, role = 'editor', alone 
   } else if (name === 'cube' && opts.force) fail('--force is not open here; give the look another name');
   else if (opts.out !== undefined) fail('--out is not open here; the picture comes back in the answer');
   if (name === 'get' && !knows(words[0])) fail(`nobody has given the address ${words[0]}; go to one that the user wrote, that the search found or that a page told of, or to the front page of such a site`);
+  if (name === 'audio' && (words[0] === 'voices' ? words.length > 1 || Object.keys(opts).length > 0 : words.length !== 2 || !Object.hasOwn(KINDS, words[0]))) fail('audio is written like ["audio", "say", "Merhaba", "--voice", "Ada"], ["audio", "effect", "...", "--seconds", "2"], ["audio", "music", "...", "--seconds", "30"] or ["audio", "voices"]');
   if (name === 'listen' && opts.fetch) fail('only the user can say that; the window asks them by itself when you use listen');
   if (name === 'watch' && (opts.allow || opts.forbid)) fail('only the user can say that; the window asks them by itself when you use watch');
   if (name === 'do' && opts.f !== undefined) fail('do -f is not open here; give the operations themselves');
@@ -78,7 +81,7 @@ export function permit(args, dir, { knows = () => false, role = 'editor', alone 
   }
   // Finished films lie together, whatever they are called.
   const run = ['render', 'frame', 'export'].includes(name) && opts.out !== undefined ? line.map((a) => (a === opts.out ? `${DONE}/${a}` : a === `--out=${opts.out}` ? `--out=${DONE}/${opts.out}` : a)) : line;
-  return { args: run, name, words, lane: LANES[name], ...(name === 'do' ? { ops: words[0] } : {}) };
+  return { args: run, name, words, opts, lane: LANES[name], ...(name === 'do' ? { ops: words[0] } : {}) };
 }
 
 const PICTURE = /\.(jpe?g|png)$/i;

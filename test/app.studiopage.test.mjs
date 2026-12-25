@@ -120,6 +120,22 @@ describe('the studio', { concurrency: 3, skip }, () => {
   };
   const wish = (page) => page.evaluate(() => { const b = document.querySelector('#wish textarea'); return [b?.value, document.activeElement === b]; });
 
+  test('a film can be given hours, says how it is getting on, and is told that it is enough', open('add say 0-3', async ({ page, dir }) => {
+    await enter(page, dir, [{ ...IDEAS[0], seconds: 4 }]);
+    await page.until(() => { const e = document.querySelector('#effort'); if (!e) return false; e.value = '180'; e.dispatchEvent(new Event('change')); return true; });
+    await page.click('#approve');
+    await page.click('[data-way="closed"]');
+    await has(page, '#concept', '1. tur, 0 kez daha iyisi çıktı, 3 saat kaldı.');
+    await shot(page, '6-uğraşıyor');
+    assert.equal(readStudio(dir).ideas[0].effort, 180);
+    await page.click('#enough');
+    await has(page, '#concept', 'Bu turdan sonra bitiyor.');
+    await has(page, '#concept', '1 kez yeniden denendi, ilk hali daha iyi kaldı.');
+    assert.equal(await page.evaluate(() => document.querySelector('#effort').value), '60');
+    await shot(page, '7-uğraşıldı');
+    assert.ok(await page.evaluate(() => !!document.querySelector('#more')));
+  }, { options: planned([['^Make this film', CUT.replace('0-1', '0-4')], ['^Look at this film', 'SAY NOTHING'], ['^This film is finished', 'SAY WEAK: 1. Başı'], ['^The film is good enough', 'WAIT 4000\nSAY Denedim'], ['^Here are two', 'SAY BETTER: SAME']]) }));
+
   test('a wish that is being written outlives what changes around it', open('add say 0-3', async ({ page, dir, post }) => {
     await addIdeas(dir, JSON.stringify([...IDEAS, { title: 'Üç', line: 'z', seconds: 9, scenes }]));
     await done(dir);

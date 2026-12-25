@@ -9,6 +9,7 @@ import { doingOf } from './desk.mjs';
 import { drawings } from '../drawing.mjs';
 import { metas } from '../ingest.mjs';
 import { openProject, originOf } from '../project.mjs';
+import { backToBest, bestOf, forgetBest, keepBest } from '../rewind.mjs';
 
 const HOUR = 3_600_000;
 export const stopped = () => Object.assign(new Error('stopped'), { code: 'STOPPED' });
@@ -31,15 +32,21 @@ const others = (shapes) => (shapes.length > 1 ? `The film also goes out as ${sha
 const ASKS = {
   make: ({ root, id, idea, free, programs }) => `Make this film, from the beginning to the end. It is to be about ${idea.seconds} seconds long, first in ${idea.shapes[0]}.${idea.shapes.length > 1 ? '' : ` ${others(idea.shapes)}`}\n${free ? `Here are ${programs}.\n` : ''}\n${concept(root, id)}`,
   mend: ({ root, id, idea }) => `Somebody who saw the film for the first time found this:\n\n${idea.work.faults}\n\nLook at every point yourself. Mend what is right; what is wrong or against the concept, leave. A scene that is called weak is made anew, not only shifted or made shorter: find another picture, another size, a movement, a sound or a drawing that tells it at first sight. Compare the old and the new one, and keep the better. Then go through the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
+  raise: ({ root, id, idea }) => `The film is good enough to go out, and there is time left to make it better. ${idea.work.back ? 'Your last changes did not make it better: they were taken back, and it is again as it was before them. ' : ''}Somebody who sees it with fresh eyes says:\n\n${idea.work.faults}\n\nChoose what would change most for somebody who sees the film once on a phone, and do that thoroughly rather than a little of everything: draw or cut the scene anew, look at it several times, and compare it with what was there. Leave alone what is good. If what you made is not clearly better than before, go on working at it. The film stays as long as it is and tells what the concept tells.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
   change: ({ root, id, idea }) => `The user has seen the finished film and wants this changed:\n\n${idea.wishes.map((w) => `- ${w}`).join('\n')}\n\nDo that, leave the rest as it is, and look at the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
 };
 // What the talk of the film says in place of these; the wishes are the user's own words.
 const SHOWN = {
   make: () => 'Stüdyo: Bu filmi baştan sona kurgula.',
   mend: () => 'Stüdyo: Filmi ilk kez izleyen biri kusurlar buldu. Haklı olduklarını düzelt.',
+  raise: ({ work }) => `Stüdyo: Film hazır, süre var. Daha iyisini dene (${work.round}. tur).`,
   change: ({ wishes }) => `Stüdyo: Şunları değiştir:\n${wishes.join('\n')}`,
 };
-const NEXT = { make: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done' };
+const NEXT = { make: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
+// So often in a row it may come out no better before the time that was given is over.
+const MISSES = 3;
+const PROPOSE = `FAULTS: at most three things that really disturb. WEAK: the two weakest places. BOLD: one change after which people would send this film to a friend: another picture for a scene, a turn nobody expects, a better joke. For each say at which second, why, and exactly what one should see or hear instead, so that it can be made here from the recordings or a drawing. Do not leave the concept. If there is nothing that would make it clearly better, write only the word NOTHING there.`;
+const pastOf = ({ tried = [] }) => (tried.length ? `\n\nThis was tried already and did not make it better, so propose something else:\n${tried.map((x) => `- ${x}`).join('\n')}` : '');
 
 // openDesk(dir, more) opens the project of the film; claude tells how a Claude is started: { program, tool, model, guides, free, env }.
 // tell({ step, doing, text }) says how far it is. Is done with the finished files; fails with { code: 'TROUBLE', kind, by, resets } or
@@ -114,18 +121,54 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     if (viewer?.by !== by) leave();
     const goesOn = twice && !!viewer;
     viewer ??= newViewer(by);
+    return looks(`${goesOn ? `The film was mended after what you found. How it is now stands below. Look whether each of your points is really better, and whether the mending spoiled something; look closer only at the seconds that were changed. Then answer in the same way with what is still wrong; nothing new that is only small, and nothing for the sake of the list. If nothing is left, answer with the single word NOTHING.` : twice ? `This film was mended after somebody had found this:\n\n${faults}\n\nLook whether each of these points is really better now, and whether the mending spoiled something. Then say what is still wrong, by the same rules; nothing new that is only small.` : 'Look at this film and say what is wrong with it, and which scenes are weak.'}\n\n${goesOn ? '' : concept(root, id)}${seen}${pictures.length ? '\n\nThe pictures of it stand above, in the same order.' : ''}`, pictures);
+  }
+  async function looks(message, pictures) {
     try {
       return await wait(({ alive, ended }) => {
         let text = '';
+        const step = ideaNow().work.step;
         viewer.hear = (e) => {
           alive();
           if (e.type === 'text') text = e.text;
-          if (e.type === 'doing') tell({ step: 'critic', text, doing: doingOf(e) });
+          if (e.type === 'doing') tell({ step, text, doing: doingOf(e) });
           if (e.type === 'done') ended(e);
         };
-        viewer.it.say(`${goesOn ? `The film was mended after what you found. How it is now stands below. Look whether each of your points is really better, and whether the mending spoiled something; look closer only at the seconds that were changed. Then answer in the same way with what is still wrong; nothing new that is only small, and nothing for the sake of the list. If nothing is left, answer with the single word NOTHING.` : twice ? `This film was mended after somebody had found this:\n\n${faults}\n\nLook whether each of these points is really better now, and whether the mending spoiled something. Then say what is still wrong, by the same rules; nothing new that is only small.` : 'Look at this film and say what is wrong with it, and which scenes are weak.'}\n\n${goesOn ? '' : concept(root, id)}${seen}${pictures.length ? '\n\nThe pictures of it stand above, in the same order.' : ''}`, pictures);
+        viewer.it.say(message, pictures);
       }, () => { viewer.guest.stop(); viewer.it.stop(); });
     } catch (e) { leave(); throw e; }
+  }
+  // Fresh eyes on the film as it is now and on the best it has been, without knowing which is which. What is not better is taken back.
+  // Is done with what is to be written down about it.
+  async function weigh() {
+    tell({ step: 'weigh', doing: 'Karelere bakıyor' });
+    const { work } = ideaNow();
+    const best = await bestOf(dir);
+    const { round = 0, tried = [] } = work;
+    const lost = async () => {
+      await backToBest(dir);
+      return { round: round + 1, misses: (work.misses ?? 0) + 1, back: true, tried: [...tried, ...(work.chosen ? [work.chosen] : [])].slice(-6) };
+    };
+    const spoiled = best && round ? (clips() ? measured(ideaNow()) : 'Nothing was left on the timeline.') : '';
+    if (spoiled) return { ...(await lost()), faults: `${work.faults}\n\nThe last attempt was thrown away for this reason: ${spoiled}`.slice(0, 8000) };
+    const now = await known('critic', [['show'], ['review'], ['look', 'tl', '-n', '24']]);
+    leave();
+    viewer = newViewer(claude.model());
+    try {
+      if (!best || !round) {
+        await keepBest(dir, now);
+        const said = await looks(`This film is finished, and there is time to make it better. Say what would. ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}${now.text}`, now.pictures);
+        return { round: 1, misses: 0, back: false, faults: said };
+      }
+      const second = round % 2 === 1; // the new one is not always the same letter
+      const [a, b] = second ? [best, now] : [now, best];
+      const said = await looks(`Here are two versions of the same film, A and B. The first ${a.pictures.length} pictures are A, the other ${b.pictures.length} are B. Nobody tells you which one is older. The tool shows only ${second ? 'B' : 'A'}.\n\nWhich one would you rather have made? Judge like somebody who sees each of them once, on a phone: which one holds, which one is understood, which one looks better made. The first line of your answer is exactly BETTER: A or BETTER: B, or BETTER: SAME if you would have to search for the difference. After it, about the better one alone: ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}\n\n=== A ===${a.text}\n\n=== B ===${b.text}`, [...a.pictures, ...b.pictures]);
+      const [, which] = /BETTER:\W*(A|B|SAME)\b/i.exec(said) ?? [];
+      const faults = said.replace(/^[^\n]*BETTER:[^\n]*\n?/im, '').trim();
+      if (which?.toUpperCase() !== (second ? 'B' : 'A')) return { ...(await lost()), faults };
+      await keepBest(dir, now);
+      return { round: round + 1, misses: 0, back: false, kept: (work.kept ?? 0) + 1, faults, said: work.claims };
+    } finally { leave(); }
   }
   let viewer = null;
   function newViewer(by) {
@@ -173,8 +216,16 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     return 'Nothing at all is heard in this film, but the concept tells of sounds. Take them out of the recordings, or give the drawings a sound() (k.sfx, k.tune), at the seconds at which things are seen.';
   }
   const measured = (idea) => [wrongLength(idea), notMade(), silent(idea)].filter(Boolean).join('\n\n');
-  const clips = () => desk.parts.board.clips.length;
-  const next = (step, more = {}) => write((i) => { i.work = { ...i.work, ...more, step, begun: false }; });
+  const clips = () => openProject(dir).state.clips.length;
+  // Time in which nobody could work is not counted: a step that could not be done never comes here.
+  let since = performance.now();
+  const next = (step, more = {}) => write((i) => {
+    const spent = (i.work.spent ?? 0) + performance.now() - since;
+    since = performance.now();
+    // Whoever gave the film hours gets them: it goes out only when they are over.
+    i.work = { ...i.work, ...more, spent, step: step === 'render' && goesOn(i, spent, i.work) ? 'weigh' : step, begun: false };
+  });
+  const goesOn = (i, spent, { over, enough, step }) => !!i.effort && !over && !enough && step !== 'weigh' && spent < i.effort * 60_000;
   try {
     for (;;) {
       check();
@@ -189,12 +240,21 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, measured(idea)].filter(Boolean).join('\n\n');
         const clean = !faults;
         await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !/^\W*NOTHING\W*$/i.test(found), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
+      } else if (step === 'weigh') {
+        const found = await weigh();
+        const nothing = !found.faults.replace(/\b(FAULTS|WEAK|BOLD|NOTHING)\b|[\W_]/g, '');
+        const { effort, work: { spent = 0, enough } } = ideaNow();
+        const over = nothing || enough || found.misses >= MISSES || spent + performance.now() - since >= effort * 60_000;
+        const faults = found.faults.slice(0, 8000);
+        await next(over ? 'render' : 'raise', { ...found, faults, over: !!over });
       } else if (step === 'render') {
         await files();
+        await forgetBest(dir);
         await next('done');
       } else {
         const { text: seen } = step === 'make' && !begun ? await known('maker', [['know'], ['sources']]) : { text: '' };
         const said = await ask(step, `${begun ? again : ''}${ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${seen}`, SHOWN[step](idea));
+        if (step === 'raise') { await next('weigh', { claims: said.slice(0, 1500), chosen: said.replace(/\s+/g, ' ').trim().slice(0, 300) }); continue; }
         if (!clips()) throw trouble('film', 'Çizelge boş kaldı.');
         // What somebody found is looked at once more when it is mended; mending spoils things, too. Once is enough.
         const more = step === 'mend' && idea.work.found && !idea.work.twice;
@@ -204,7 +264,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
       }
     }
     giveBack(root, dir);
-    const { files: made } = await write((i) => { i.state = 'done'; i.said = i.work.said; i.doneAt = new Date().toISOString(); delete i.work; if (i.wishes?.length) i.asked = [...i.asked ?? [], ...i.wishes].slice(-6); delete i.wishes; delete i.tries; });
+    const { files: made } = await write((i) => { i.state = 'done'; i.said = i.work.said; if (i.work.round) i.tour = { rounds: i.work.round - 1, kept: i.work.kept ?? 0 }; delete i.effort; i.doneAt = new Date().toISOString(); delete i.work; if (i.wishes?.length) i.asked = [...i.asked ?? [], ...i.wishes].slice(-6); delete i.wishes; delete i.tries; });
     return made;
   } finally {
     leave();

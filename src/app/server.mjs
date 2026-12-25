@@ -147,6 +147,8 @@ export async function startServer({ page, post, media, enter }) {
       else res.writeHead(status).end();
     });
   });
+  // Node closes a line that was idle for 5 seconds; on a busy computer the page asks on it in that very moment, and is told nothing.
+  server.keepAliveTimeout = 120_000;
   await new Promise((done, refuse) => { server.once('error', refuse); server.listen(0, '127.0.0.1', done); });
   origin = `http://127.0.0.1:${server.address().port}`;
   return {

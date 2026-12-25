@@ -21,6 +21,7 @@ import { findPanels, readPanel } from './panel.mjs';
 import { startServer } from './server.mjs';
 import { openStudio } from './studio.mjs';
 import { inTurkish } from './turkish.mjs';
+import { openSounds } from './sounds.mjs';
 import { openVault } from './vault.mjs';
 
 const PAGE = fileURLToPath(new URL('../../app/', import.meta.url));
@@ -49,6 +50,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   const save = () => { try { writeAtomic(file, JSON.stringify(settings, null, 1)); } catch (e) { console.error(`the settings were not kept: ${e.message}`); } };
 
   let desk = null;
+  const sounds = openSounds({ home, seal: windows.seal, unseal: windows.unseal, tell: (parts) => tell('service', parts) });
   // The studio of the folder with the recordings; it stays while one of its films is open on the timeline.
   let studio = null;
   // wish: the folder that was asked for while something runs here, until the user has decided.
@@ -76,7 +78,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     open: desk?.dir ?? null, film: filmOf(desk?.dir), root: studio?.root ?? null, ...chosenIn(rootNow()), models: MODELS, show: settings.show, wish, notice,
     recent: settings.recent.filter((dir) => dir !== (studio?.root ?? desk?.dir)).map((dir) => ({ dir, name: nameOf(dir), there: !gone.has(dir) })),
   });
-  const all = () => ({ part: 'all', value: { house: house(), ...(desk?.parts ?? {}), ...(studio ? { studio: studio.parts } : {}), ...(calendar ? { calendar: calendarParts() } : {}) } });
+  const all = () => ({ part: 'all', value: { house: house(), service: sounds.parts, ...(desk?.parts ?? {}), ...(studio ? { studio: studio.parts } : {}), ...(calendar ? { calendar: calendarParts() } : {}) } });
   const here = () => desk ?? fail('no project is open');
 
   // The calendar comes a little later than the window: Windows takes a while to unlock the accounts.
@@ -123,7 +125,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     const mine = {};
     return openStudio(root, {
       claude: { ...how(), deep: true, model: () => makes(root), guides, cwd: join(own, 'claude') },
-      openDesk: (dir, more) => openDesk(dir, { ...more, alone: true, claude: forFilm(dir, wayIn(root), () => makes(root), true) }),
+      openDesk: (dir, more) => openDesk(dir, { ...more, sounds, alone: true, claude: forFilm(dir, wayIn(root), () => makes(root), true) }),
       tell: (value) => { if (studio && studio.parts === mine.parts) tell('studio', value); },
       // Nobody looks at it any more when the window is gone; then it makes room for the one that is waiting.
       isOpen(dir) {
@@ -146,7 +148,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     const mine = {}; // whoever wants the computer awake
     const finished = async (film) => { try { if (settings.show) await windows.reveal(film); } catch (e) { console.error(e); } };
     next = await openDesk(dir, {
-      finished, tell: (part, value) => { if (next && desk === next) tell(part, value); }, recycle: windows.recycle, awake: (on) => windows.awake?.(on, mine),
+      sounds, finished, tell: (part, value) => { if (next && desk === next) tell(part, value); }, recycle: windows.recycle, awake: (on) => windows.awake?.(on, mine),
       claude: isFilm ? forFilm(dir, wayIn(root), () => talks(root)) : forTalk(dir),
     });
     const old = desk;
@@ -243,7 +245,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
 
   const meant = (dir) => { const desk = here(); return typeof dir === 'string' && same(desk.dir, dir) ? desk : fail('another project is open by now'); };
   // What the studio does for the window. Which folder is meant is said along, as with the project.
-  const STUDIO_DOES = ['think', 'say', 'stopTalk', 'newTalk', 'neon', 'approve', 'hold', 'drop', 'bringBack', 'wish', 'start', 'stop', 'loop', 'endLoop', 'way', 'films', 'setAside'];
+  const STUDIO_DOES = ['think', 'say', 'stopTalk', 'newTalk', 'neon', 'approve', 'more', 'enough', 'hold', 'drop', 'bringBack', 'wish', 'start', 'stop', 'loop', 'endLoop', 'way', 'films', 'setAside'];
   const inStudio = (root) => (studio && typeof root === 'string' && same(studio.root, root) ? studio : fail('another project is open by now'));
   // Who works from the next answer on. yes: the user was told where it goes then, and wants that; always: in every folder.
   // of: the folder that was open when they were asked. A yes for one folder is none for another.
@@ -310,6 +312,11 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     playMade: ({ dir, name }) => windows.play(meant(dir).madeFile(name)),
     showMade: ({ dir, name }) => windows.reveal(meant(dir).madeFile(name)),
     still: (body) => desk?.still(body) ?? null,
+    // The knobs of a drawing, a picture with others, and the making of it.
+    knobs: ({ dir, id }) => meant(dir).knobs({ id }),
+    trial: ({ dir, ...what }) => meant(dir).trial(what),
+    redraw: ({ dir, ...what }) => meant(dir).redraw(what),
+    stopRedraw: ({ dir }) => meant(dir).stopRedraw(),
     savePhoto: (body) => here().savePhoto(body),
     showPhoto: ({ name }) => windows.reveal(here().savedPhoto(name)),
     say: (body) => here().say(body),
@@ -318,6 +325,13 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     newChat: (body) => here().newChat(body),
     neon: (body) => here().neon(body),
     ear: (body) => here().ear(body),
+    sound: (body) => here().sound(body),
+    // The service that makes sounds: its key, what is left there, and a sound for the open project.
+    async service({ does, dir, ...body }) {
+      if (does === 'make') return meant(dir).makeSound(body);
+      if (!['setKey', 'forget', 'look'].includes(does)) fail(`no such thing: ${does}`);
+      return await sounds[does](body) ?? {};
+    },
     model: (body) => choose('model', body),
     showDone({ on }) { settings.show = on !== false; save(); tell('house', house()); },
     login: () => windows.openLogin(claude?.program ?? findClaude()),
@@ -348,13 +362,13 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
       }
     },
     get desk() { return desk; },
-    get working() { return !!desk?.doing.length || !!studio?.working || !!calendar?.busy; },
+    get working() { return !!desk?.doing.length || !!studio?.working || !!calendar?.busy || sounds.busy; },
     get studio() { return studio; },
     get calendar() { return calendar; },
     // There is something to be done at its time; until the calendar is open nobody knows.
     get waiting() { return up ? !!calendar?.waiting : true; },
     get windows() { return sends.length; },
     // The calendar begins nothing more from here on; what it is in the middle of comes to its end.
-    async close() { closing = true; clearTimeout(again); await opening; await trying; await Promise.all([calendar?.close(), desk?.close(), studio?.close()]); await server.close(); },
+    async close() { closing = true; clearTimeout(again); await opening; await trying; await Promise.all([calendar?.close(), desk?.close(), studio?.close()]); await sounds.close(); await server.close(); },
   };
 }

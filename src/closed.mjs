@@ -15,7 +15,7 @@ import { fail, UserError } from './errors.mjs';
 export const LONGEST = 180;
 export const SOUND_RATE = 48000;
 const LARGEST = 3840 * 2160;
-const FILES = Object.fromEntries(['craft.js', 'inner.js', 'kit.js', 'page.js', 'worker.js'].map((f) => [f, readFileSync(new URL(`./closed/${f}`, import.meta.url))]));
+const FILES = Object.fromEntries(['craft.js', 'inner.js', 'kit.js', 'page.js', 'pieces.js', 'worker.js'].map((f) => [f, readFileSync(new URL(`./closed/${f}`, import.meta.url))]));
 const NONE = "default-src 'none'; base-uri 'none'; form-action 'none'";
 const RULES = `${NONE}; script-src 'self'; worker-src 'self'; connect-src 'self'; frame-src 'self'`;
 // For what runs the code: nothing but the few files of this job. In a frame of nobody 'self' would be nobody, too.
@@ -56,7 +56,7 @@ function takeAway() {
 }
 
 // Reads the code without running it: a mistake in the writing has no line when it comes from the browser.
-async function checkWriting(home, code) {
+async function checkWriting(home, code, whose = '') {
   const file = join(home, 'film.mjs');
   writeFileSync(file, code);
   const child = spawn(process.execPath, ['--check', file], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -67,25 +67,29 @@ async function checkWriting(home, code) {
   const [, line] = /film\.mjs:(\d+)/.exec(text) ?? [];
   const lines = text.split(/\r?\n/);
   const what = lines.find((l) => /^\w*Error: /.test(l))?.replace(/^\w*Error: /, '') ?? 'it cannot be read';
-  fail(`the code is not right${line ? ` in line ${line}: ` : ': '}${what}${lines[1]?.trim() ? `, near ${lines[1].trim().slice(0, 80)}` : ''}`);
+  fail(`the code${whose} is not right${line ? ` in line ${line}: ` : ': '}${what}${lines[1]?.trim() ? `, near ${lines[1].trim().slice(0, 80)}` : ''}`);
 }
 
 // Words that come out of the code are shown on a line of their own, and never fill the page.
 const short = (v) => { const t = String(v).replace(/[\s\p{C}]+/gu, ' ').trim(); return t.length > 300 ? `${t.slice(0, 300)}...` : t; };
-function tellWrong({ message, stack, at }, fps) {
-  const line = /film\.js:(\d{1,6})/.exec(stack)?.[1];
+// pieces: the drawings that were used in it, by their number.
+function tellWrong({ message, stack, at }, fps, pieces) {
+  const [, of, line] = /(?:film|piece(\d+))\.js(?:\/\d+)?:(\d{1,6})/.exec(stack) ?? [];
+  const whose = pieces[of] ? ` of "${pieces[of].name}"` : '';
   const where = new Map([['load', 'while it was read in'], ['setup', 'in setup'], ['sound', 'in sound']]).get(at) ?? (Number.isFinite(Number(at)) ? `at ${(Number(at) / fps).toFixed(2)}s` : 'while it ran');
-  return new UserError(`the code went wrong${line ? ` in line ${line}` : ''}: ${short(message)}, ${where}`);
+  return new UserError(`the code${whose} went wrong${line ? ` in line ${line}` : ''}: ${short(message)}, ${where}`);
 }
 
 // code: a module with film = { seconds, size, clear }, and draw(x, t, k), sound(a, k) or both; uses: what it wants of the project.
 // size: when the code does not say, or with fixed whatever it says. frames: the numbers of the frames wanted, or with share which part of the way, 0 to 1; null for none, 'all'
 // for the film.
-// uses(want) hands over { name: { kind: 'picture' | 'sound', data } }: a PNG or JPEG, or 32 bit floats, both sides, 48000 a second.
-// begin({ w, h, seconds, clear, count, pictures, sound }) is told before anything is drawn; each(f, data) gets the frames in their order, as red, green, blue
+// uses(want) hands over { name: { kind: 'picture' | 'sound', data } }: a PNG or JPEG, or 32 bit floats, both sides, 48000 a second; or
+// { kind: 'piece', piece: { name, code, size, fixed, knobs, wants, uses } }: another drawing, which the code may draw in its pictures. wants is
+// what that one names under uses, as JSON of [name, text], uses what stands for it, like here. knobs: { name: value }, as they are set.
+// begin({ w, h, ownSize, seconds, clear, count, pictures, sound }) is told before anything is drawn; each(f, data) gets the frames in their order, as red, green, blue
 // and alpha, and the next one waits for it. patience: so long nothing may be heard from it, in ms; what kurgu itself needs for uses,
 // begin and each does not count. longest: all of it, and a second more for every frame. begin is not called for a job that is over.
-export async function runCode({ code, size, fixed = false, fps, frames = 'all', share = false, wantSound = true, uses = async () => ({}), begin = async () => {}, each = async () => {}, signal, patience = 30_000, longest = 30 * 60_000 }) {
+export async function runCode({ code, size, fixed = false, fps, frames = 'all', share = false, wantSound = true, knobs = {}, uses = async () => ({}), begin = async () => {}, each = async () => {}, signal, patience = 30_000, longest = 30 * 60_000 }) {
   const browser = findBrowser() ?? fail('drawing needs Microsoft Edge or Google Chrome on this computer');
   takeAway();
   const folder = mkdtempSync(join(tmpdir(), `${HOME}${process.pid}-`));
@@ -95,7 +99,14 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
   let [child, server, over, home] = [null, null, null, null];
   try {
     await checkWriting(folder, code);
-    let given = [];
+    // Pictures and sounds that it uses, and other drawings; also those that these use.
+    const [given, pieces] = [[], []];
+    const listed = (names, uses) => names.map((name) => {
+      const { kind, piece } = uses[name] ?? {};
+      const [list, one] = kind === 'piece' ? [pieces, piece] : [given, uses[name]];
+      if (!list.includes(one)) list.push(one);
+      return { name, kind, i: list.indexOf(one) };
+    });
     // Frames are taken in the order in which they were asked for.
     let [order, taken, waiting, hands, here, asks] = [null, 0, new Map(), 0, 0, false];
     const turn = (n) => (n === taken ? Promise.resolve() : new Promise((go) => { waiting.set(n, go); }));
@@ -134,7 +145,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         let told = null;
         const words = String(await read(req, 1e6));
         try { told = JSON.parse(words); } catch { /* the code spoke for itself, and not well */ }
-        const { film, uses: want, draw, sound } = told ?? {};
+        const { film, uses: want, draw, sound, knobs: named } = told ?? {};
         if (!film || typeof film !== 'object') fail('no film found in the code; it has to export how long it is, in seconds, whatever length you need: export const film = { seconds: 6 }');
         const seconds = Number(film.seconds);
         if (!(seconds > 0) || seconds > LONGEST) fail(`film.seconds has to be more than 0 and at most ${LONGEST}, not ${short(film.seconds)}`);
@@ -144,6 +155,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         if (!(w >= 16 && h >= 16 && w * h <= LARGEST)) fail(`film.size has to be [width, height], at most 3840x2160, not ${short(JSON.stringify(film.size))}`);
         const names = want && typeof want === 'object' && !Array.isArray(want) ? Object.keys(want) : [''];
         if (names.some((n) => !/^[a-z_$][\w$]{0,39}$/i.test(n) || n === '__proto__' || typeof want[n] !== 'string')) fail('uses has to be names with what they stand for, e.g. export const uses = { drone: "foto", ses: "cekim 3-5 sound" }');
+        if (!Array.isArray(named) || named.join() !== Object.keys(knobs).join()) fail('knobs has to be written out in the code itself, in plain values: export const knobs = { skin: "#e8a04c", tall: 0.45 }');
         const count = Math.max(1, Math.round(seconds * fps));
         Object.assign(result, { w, h, seconds, clear: film.clear === true, pictures: !!draw, ownSize: !!own });
         const list = !draw || frames === null ? [] : frames === 'all' ? Array.from({ length: count }, (_, f) => f) : [...new Set(frames.map((f) => Math.max(0, Math.min(count - 1, share ? Math.round(f * (count - 1)) : f))))];
@@ -151,11 +163,18 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         more(longest + list.length * 1000);
         const got = names.length ? await work(() => uses(want)) : {};
         if (gone) return null;
-        given = names.map((name) => ({ name, ...got[name] }));
-        await work(() => begin({ w, h, seconds, clear: result.clear, count, pictures: !!draw, sound: !!sound }));
+        const its = listed(names, got);
+        const within = [];
+        // The list grows while it is gone through.
+        for (const { code: text, ...piece } of pieces) {
+          await work(() => checkWriting(folder, text, ` of "${piece.name}"`));
+          within.push({ ...piece, uses: listed(Object.keys(piece.uses), piece.uses) });
+        }
+        if (gone) return null;
+        await work(() => begin({ w, h, ownSize: !!own, seconds, clear: result.clear, count, pictures: !!draw, sound: !!sound }));
         hands = Math.min(list.length, Math.max(1, Math.min(4, availableParallelism() >> 1)));
         asks = sound && wantSound ? 'sound' : 'nothing';
-        return { w, h, fps, seconds, clear: result.clear, sound: asks === 'sound', uses: given.map(({ name, kind }) => ({ name, kind })), frames: Array.from({ length: hands }, (_, i) => list.filter((__, n) => n % hands === i)) };
+        return { w, h, fps, seconds, clear: result.clear, sound: asks === 'sound', knobs, uses: its, pieces: within, kinds: given.map((x) => x.kind), frames: Array.from({ length: hands }, (_, i) => list.filter((__, n) => n % hands === i)) };
       },
       async frame(req, f) {
         const n = order?.get(Number(f));
@@ -177,7 +196,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
       },
       // Music is computed in one go; as long as it gets on, kurgu's page says so (page.js).
       async going(req) { await read(req, 100); },
-      async wrong(req) { over.refuse(tellWrong(JSON.parse(await read(req, 1e6)), fps)); },
+      async wrong(req) { over.refuse(tellWrong(JSON.parse(await read(req, 1e6)), fps, pieces)); },
     };
     server = createServer(async (req, res) => {
       const [, key, name, rest] = req.url.split('/');
@@ -198,14 +217,15 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
           return;
         }
         const asked = name === 'use' ? given[Number(rest)] : null;
-        const known = name === '' || name === 'inner' || name === 'film.js' || Object.hasOwn(FILES, name) || !!asked;
+        const piece = pieces[/^piece(\d+)\.js$/.exec(name)?.[1]];
+        const known = name === '' || name === 'inner' || name === 'film.js' || Object.hasOwn(FILES, name) || !!asked || !!piece;
         // Each file is a sign of life once, not more: the code could ask for them for ever.
         const what = asked ? `use ${Number(rest)}` : name;
         if (known && !handed.has(what)) { handed.add(what); if (name === 'film.js') begun(); life(); }
         if (!known) answer(404, 'text/plain', 'no');
         else if (name === '' || name === 'inner') answer(200, 'text/html; charset=utf-8', `<!doctype html><meta charset="utf-8"><script type="module" src="${name || 'page'}.js"></script>`);
         else if (Object.hasOwn(FILES, name)) answer(200, 'text/javascript; charset=utf-8', FILES[name]);
-        else if (name === 'film.js') answer(200, 'text/javascript; charset=utf-8', code);
+        else if (name === 'film.js' || piece) answer(200, 'text/javascript; charset=utf-8', piece?.code ?? code);
         else answer(200, 'application/octet-stream', asked.data);
       } catch (e) { over.refuse(e); answer(500, 'text/plain', 'no'); }
     });

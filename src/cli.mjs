@@ -65,6 +65,7 @@ export const COMMANDS = {
   info: { words: [1, 1], flags: { '--scenes': SWITCH, '--silences': SWITCH, '--beats': SWITCH }, run: info },
   watch: { words: [0, 3], flags: { '--new': SWITCH, '--allow': SWITCH, '--forbid': SWITCH }, run: watch },
   listen: { words: [0, 50], flags: { '--language': text, '--new': SWITCH, '--fetch': SWITCH }, run: listen },
+  audio: { words: [1, 2], flags: { '--voice': text, '--seconds': seconds }, run: audio },
   clip: { words: [0, 3], flags: { '--h': whole(120, 1080), ...FILE_OUT }, run: clip },
   new: { words: [0, 0], flags: { '--size': text, '--fps': text, '--name': text }, run: create },
   doctor: { words: [0, 0], run: doctor },
@@ -314,6 +315,9 @@ async function listen(words, { language = '', new: fresh, fetch: wanted }) {
   return say((await write(p, ids, { language, fresh, tell: progress })).lines);
 }
 
+// The key for it lies with the window, and so does the yes of the user.
+function audio() { fail('sounds are made in the window of kurgu, where the key for them lies and the user says yes to what they cost: kurgu app, then "Ses üret". What was made lies in the folder "Sesler"; read it in with: kurgu ingest Sesler'); }
+
 async function doOps(words, { f }) {
   const { decodeText, dir } = await projectHere();
   let ops = words[0];
@@ -515,6 +519,10 @@ async function draw([name, what, ...more], { f, w }) {
   if (what === 'swap') { if (more.length !== 2) fail(`usage: kurgu draw ${name} swap '<what stands there>' '<what is to stand there>'`); return drawing.swapSeen(dir, name, ...more, show); }
   if (what === 'like') { if (!more.length || more.length > 2) fail(`usage: kurgu draw ${name} like <the drawing> <size>, e.g. kurgu draw masal_dik like masal 1080x1920`); await drawing.like(dir, name, ...more); return show(); }
   if (what === 'make') { if (more.length) fail(`usage: kurgu draw ${name} make`); return say((await drawing.make(dir, name, { progress: (part) => progress?.(part) })).lines); }
+  if (what === 'set') {
+    const { parseSet } = await import('./knobs.mjs');
+    return drawing.setKnobs(dir, name, parseSet(more), async (knobs) => say((await drawing.look(dir, name, { knobs, w })).lines));
+  }
   if (what === 'code') return say(drawing.codeOf(openProject(dir), name));
   if (what === 'look' || what === undefined) return show(more.length ? more : undefined);
   // A word that is neither is no code, but a slip of the pen.

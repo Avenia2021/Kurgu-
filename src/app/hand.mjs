@@ -20,6 +20,7 @@ import { rootOf } from '../studio.mjs';
 import { still } from '../still.mjs';
 import { TRANSCRIPT } from '../transcript.mjs';
 import { boardOf, stripOf } from './board.mjs';
+import { knobsFor, redraw, trial } from './drawer.mjs';
 
 const dir = process.cwd();
 const board = async () => boardOf(await readProject(dir));
@@ -103,6 +104,9 @@ const JOBS = {
   async savePhoto({ id }) { const { saved: [{ file }] } = await savePhotos(await readProject(dir), [id], { fresh: true }); return { file }; },
   source: async ({ id }) => { const p = await readProject(dir); if (p.sources[id]) await ensureSource(p, id); },
   command: ({ args }, progress) => runHere(args, { within: dir, progress }),
+  knobs: (what) => knobsFor(dir, what),
+  trial: (what) => trial(dir, what),
+  redraw: (what, progress) => redraw(dir, what, progress),
   model: async (_, progress) => { await fetchModel({ tell: progress }); },
 };
 

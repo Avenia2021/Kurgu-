@@ -4,6 +4,7 @@ import { on, pieces, state, takeBack } from './store.js';
 import { show } from './files.js';
 import { signed, talker, whyOf } from './makers.js';
 import { onSide, side, turnTo } from './side.js';
+import { soundQuestion } from './sounds.js';
 import { OVER } from './view.js';
 import { player } from './player.js';
 import { starting } from '/kurgu/tasks.mjs';
@@ -103,7 +104,7 @@ const live = el('div', { class: 'claude' });
 function draw() {
   const { items = [], waiting = [], busy = false } = state.chat ?? {};
   const low = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
-  talk.replaceChildren(...items.map(bubble), ...(busy ? [live] : []), ...[looping(), question(), modelQuestion()].filter(Boolean), ...waiting.map((w) => mine(w, ' waiting')),
+  talk.replaceChildren(...items.map(bubble), ...(busy ? [live] : []), ...[looping(), question(), modelQuestion(), soundQuestion()].filter(Boolean), ...waiting.map((w) => mine(w, ' waiting')),
     ...(items.length ? [] : [el('div', { class: 'ideas' }, 'Ne istediğini kendi sözlerinle yaz. Mesela:', IDEAS.map((t) => el('button', { type: 'button', onclick: () => { words.value = t; grow(); words.focus(); } }, t)))]));
   if (low || busy) talk.scrollTop = talk.scrollHeight;
   buttons();
@@ -137,7 +138,8 @@ on(['chat', 'house'], () => {
   if (draft && draft !== returned) putBack(draft.startsWith(returned) ? draft.slice(returned.length).trim() : draft);
   returned = draft;
 });
-on(['chat', 'neon', 'ear'], draw);
+on(['chat', 'neon', 'ear', 'sound'], draw);
+on(['service'], () => { if (state.sound?.asking) draw(); }); // it says how much is left
 on(['neon'], () => { $('#neon').hidden = !state.neon?.allowed; if (state.neon?.asking) talk.scrollTop = talk.scrollHeight; });
 $('#neon').onclick = async () => { await act('neon', { yes: false }); toast('Neon artık bir şey izlemez. Gerekirse sana yeniden sorulur.'); };
 // While something else is shown on the right, a dot tells that Claude is at work or has answered.
@@ -146,11 +148,11 @@ function news() {
   const { items = [], busy = false } = state.chat ?? {};
   const [tab, open] = [$('#chat-tab'), side() === 'chat'];
   if (open || count === null || items.length < count) count = items.length;
-  const asks = !!(state.neon?.asking || state.ear?.asking); // it waits for the user
+  const asks = !!(state.neon?.asking || state.ear?.asking || state.sound?.asking); // it waits for the user
   tab.classList.toggle('busy', !open && busy && !asks);
   tab.classList.toggle('news', !open && (asks || (!busy && items.length > count)));
 }
-on(['chat', 'neon', 'ear'], news);
+on(['chat', 'neon', 'ear', 'sound'], news);
 on(['house'], () => { count = null; });
 onSide(() => { news(); if (side() === 'chat') { grow(); talk.scrollTop = talk.scrollHeight; } });
 on(['board'], () => { if (state.board?.mark !== mark) { mark = state.board?.mark; draw(); } });
@@ -251,6 +253,15 @@ $('#fresh').onclick = () => {
   $('#fresh').textContent = 'Silinsin mi?';
   sure = setTimeout(calm, 3000);
 };
+
+// Puts the beginning of a sentence into the box, for the user to go on with. What stands there already stays.
+export function begin(text) {
+  if (side() !== 'chat') turnTo('chat');
+  if (!words.value.trim()) { words.value = text; own = true; }
+  grow();
+  words.focus();
+  words.setSelectionRange(words.value.length, words.value.length);
+}
 
 export function about() {
   const list = these();

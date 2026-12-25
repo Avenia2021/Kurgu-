@@ -9,6 +9,7 @@ import { HOLD } from './draw.mjs';
 import { fail, UserError } from './errors.mjs';
 import { ffmpeg, feed } from './ff.mjs';
 import { ensureSource, ingestFile, isId } from './ingest.mjs';
+import { exported, formatKnobs, keptAfter, knobsOf, turned, valuesOf, withSet } from './knobs.mjs';
 import { deliver, drawSheet, profile, sheetLayout, sizeLine } from './look.mjs';
 import { heard, wholeFile } from './made.mjs';
 import { readOriginal } from './original.mjs';
@@ -36,9 +37,21 @@ function shows(p, id) {
   const file = p.sources[of] && !p.sources[of].made && sourcePath(p, of);
   return [p.sources[id]?.made, file, file && existsSync(file) ? signature(file) : null];
 }
-// What the film comes from: the code, the canvas unless the code has a size of its own, and all that it uses, as it is now.
-const madeFrom = (p, name, code, { ownSize, used = [] }) => mark(MAKES, code, ownSize ? null : sizeOf(p, name).size, canvasOf(p).fps,
-  used.map((id) => [id, shows(p, id), p.state.photos?.[id]]));
+// The settings that the code names, as they are set now, and which of them are not as the code says. A code that cannot be read has none here;
+// whoever draws it is told.
+const knobsIn = (p, name, code, more = {}) => turned(knobsOf(code), { ...notes(p)[name]?.knobs, ...more });
+const changedIn = (knobs) => Object.fromEntries(knobs.filter((k) => k.now !== k.value).map((k) => [k.name, k.now]));
+function setOf(p, name, code) { try { return changedIn(knobsIn(p, name, code)); } catch { return {}; } }
+// Another drawing that is drawn in this one, as it is now.
+function pieceIs(p, name) {
+  const file = place(p, name, '.js');
+  if (!existsSync(file)) return null;
+  const code = readFileSync(file, 'utf8');
+  return [mark(code), sizeOf(p, name).size, setOf(p, name, code)];
+}
+// What the film comes from: the code with its settings, the canvas unless the code has a size of its own, and all that it uses, as it is now.
+const madeFrom = (p, name, code, { ownSize, used = [], pieces = [] }, set = setOf(p, name, code)) => mark(MAKES, code, ownSize ? null : sizeOf(p, name).size, canvasOf(p).fps,
+  used.map((id) => [id, shows(p, id), p.state.photos?.[id]]), ...(pieces.length || Object.keys(set).length ? [set, pieces.map((id) => [id, pieceIs(p, id)])] : []));
 const isMade = (p, name, code) => { const { made, from = {} } = notes(p)[name] ?? {}; return !!made && made === madeFrom(p, name, code, from); };
 // Also when it was taken out of the project.
 const isMine = (p, name) => {
@@ -69,6 +82,8 @@ export function drawings(p) {
     return { name, state: !there || !notes(p)[name]?.made ? 'not made' : isMade(p, name, readFileSync(place(p, name, '.js'), 'utf8')) ? 'made' : 'changed', ...(there ? { seconds: p.sources[name].dur } : {}) };
   });
 }
+// The drawings whose film shows this one as a piece.
+export const shownIn = (p, name) => { const all = notes(p); return drawings(p).filter((d) => d.state !== 'not made' && all[d.name]?.from?.pieces?.includes(name)); };
 export const formatDrawings = (p) => {
   const all = drawings(p);
   const say = { 'not made': (d) => `not made yet: kurgu draw ${d.name} make`, made: (d) => `${d.seconds.toFixed(2)}s, made`, changed: (d) => `changed since it was made: kurgu draw ${d.name} make` };
@@ -85,16 +100,18 @@ const put = (dir, given, text, more = {}) => noting(dir, () => {
   if (!code?.trim()) fail('the code is empty');
   if (code.length > LARGE) fail(`the code has ${code.length} letters; at most ${LARGE}`);
   const file = place(p, name, '.js');
+  let { knobs } = notes(p)[name] ?? {};
   if (existsSync(file)) {
     const there = readFileSync(file, 'utf8');
     const known = notes(p)[name]?.code;
     if (!known) fail(`${DRAWN}/${name}.js is there already and was not written by kurgu; give the drawing another name`);
     if (known !== mark(there) && there !== code && code === text) fail(`${DRAWN}/${name}.js was changed, and not by kurgu: read it with kurgu draw ${name} code and change it with swap, or give the drawing another name`);
+    if (knobs) knobs = keptAfter(knobs, there, code);
   }
   mkdirSync(join(p.dir, DRAWN), { recursive: true });
   mkdirSync(p.at(), { recursive: true });
   writeAtomic(file, code);
-  note(p, name, { code: mark(code), ...more });
+  note(p, name, { code: mark(code), knobs, ...more });
   return name;
 });
 export const write = (dir, name, code) => put(dir, name, code);
@@ -119,12 +136,14 @@ export async function swap(dir, name, old, now) {
 // Changes a place and shows it. A change that breaks code which ran before is not kept: a film would be finished with the scene as it was, and
 // nobody would notice. show(): look, or something like it.
 export async function swapSeen(dir, name, old, now, show) {
-  const before = codeOf(openProject(dir), name);
+  const was = openProject(dir);
+  const before = codeOf(was, name);
+  const { knobs } = notes(was)[checkName(was, name)] ?? {};
   await swap(dir, name, old, now);
   try { return await show(); } catch (e) {
     if (!(e instanceof UserError)) throw e;
     const after = codeOf(openProject(dir), name);
-    await put(dir, name, () => before);
+    await put(dir, name, () => before, { knobs });
     try { await look(dir, name, { times: ['0'] }); } catch { await put(dir, name, () => after); throw e; }
     fail(`${e.message}\nThis change was not kept, the code is as it was before it. Look at the place (kurgu draw ${name} code) and try again, or write the whole code anew: kurgu draw ${name} '<code>'`);
   }
@@ -141,20 +160,53 @@ export async function like(dir, given, other, size) {
   let to = kept && [...kept];
   if (size !== undefined) { try { const { w, h } = parseSize(size); to = [w, h]; } catch { to = null; } }
   if (!to) fail(`which size is "${name}" to have? e.g. kurgu draw ${name} like ${from} 1080x1920`);
-  return put(dir, name, code, { size: to });
+  // As the first one is set now.
+  return put(dir, name, code, { size: to, knobs: notes(p)[from]?.knobs });
+}
+
+// ---- its settings
+
+export function knobsNow(p, given) { const name = checkName(p, given); return knobsIn(p, name, codeOf(p, name)); }
+// set: { name: value }. They are kept beside the code; it is made anew with them by make. show: shows the drawing with them first, and nothing is kept
+// if that goes wrong.
+export async function setKnobs(dir, given, set, show = async () => {}) {
+  const read = () => { const p = openProject(dir); const name = checkName(p, given); return { p, name, change: withSet(knobsOf(codeOf(p, name)), notes(p)[name]?.knobs, set) }; };
+  read();
+  const said = await show(set);
+  await noting(dir, () => { const { p, name, change } = read(); mkdirSync(p.at(), { recursive: true }); note(p, name, { knobs: change }); });
+  return said;
 }
 
 // ---- what the code uses
 
-const FORM = 'uses names what the drawing takes from the project: "foto", "cekim 3.5" for one picture, "cekim 3-5 sound" for what is heard';
-// used: gets the names of the sources.
-async function fetchUses(p, want, used = []) {
+const FORM = 'uses names what the drawing takes from the project: "foto", "cekim 3.5" for one picture, "cekim 3-5 sound" for what is heard, "adam piece" for another drawing';
+const isDrawing = (p, id) => canBe(id) && existsSync(place(p, id, '.js'));
+// Another drawing, to be drawn in this one with k.piece. way: from the scene down to it.
+async function pieceOf(p, name, job) {
+  const way = [...job.way, name];
+  if (job.way.includes(name)) fail(`"${name}" would be drawn within itself (${way.join(' > ')}); a drawing cannot use one that uses it`);
+  if (!job.pieces.has(name)) {
+    const code = codeOf(p, name);
+    const want = exported(code, 'uses', 'e.g. export const uses = { hat: "foto" }') ?? [];
+    if (want.some(([, text]) => typeof text !== 'string')) fail(`uses of "${name}" cannot be understood; ${FORM}`);
+    const uses = await fetchUses(p, Object.fromEntries(want), { ...job, way, isPiece: true });
+    job.pieces.set(name, { name, code, ...sizeOf(p, name), knobs: valuesOf(knobsIn(p, name, code)), wants: JSON.stringify(want), uses });
+  }
+  return job.pieces.get(name);
+}
+// way: the name of the drawing. used gets the names of the sources, pieces the drawings that are drawn in it.
+const jobOf = (name) => ({ way: [name], used: [], pieces: new Map() });
+async function fetchUses(p, want, job) {
+  const { used, isPiece } = job;
   const out = {};
   const entries = Object.entries(want);
   if (entries.length > 40) fail('uses names at most 40 things');
   for (const [i, [name, text]] of entries.entries()) {
     const [id, ...rest] = String(text).trim().split(/\s+/);
+    if ((rest.length === 1 && rest[0] === 'piece') || (!rest.length && isDrawing(p, id))) { out[name] = { kind: 'piece', piece: await pieceOf(p, id.toLowerCase(), job) }; continue; }
     const isSound = rest.at(-1) === 'sound';
+    // A piece is only seen; what is heard belongs to the scene.
+    if (isSound && isPiece) continue;
     if (isSound) rest.pop();
     const source = Object.hasOwn(p.sources, id) && p.sources[id];
     if (!source || rest.length > 1) fail(`uses.${name}: ${source ? `"${text}" cannot be understood` : `there is no "${id}" here`}; ${FORM}`);
@@ -205,10 +257,13 @@ function overSquares(data, w) {
 }
 
 // times: like everywhere, 1.5 or 45f.
-export async function look(dir, given, { times, w, signal } = {}) {
+// knobs: other values for its settings, which are only tried.
+export async function look(dir, given, { times, w, signal, knobs: tried } = {}) {
   const p = openProject(dir);
   const name = checkName(p, given);
   const code = codeOf(p, name);
+  const knobs = knobsIn(p, name, code, tried);
+  const job = jobOf(name);
   const { fps } = canvasOf(p);
   const wanted = times?.map((t) => parseTime(t, fps));
   const raw = p.at(`draw.${process.pid}.raw`);
@@ -218,17 +273,40 @@ export async function look(dir, given, { times, w, signal } = {}) {
     writeFileSync(raw, '');
     // How long it is, only the code knows; so five moments are asked for as parts of it.
     const r = await runCode({
-      code, ...sizeOf(p, name), fps, frames: wanted ?? [0, 0.25, 0.5, 0.75, 1], share: !times, wantSound: false, uses: (want) => fetchUses(p, want), signal,
+      code, ...sizeOf(p, name), fps, frames: wanted ?? [0, 0.25, 0.5, 0.75, 1], share: !times, wantSound: false, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
       begin: async (s) => { shape = s; },
       each: async (f, data) => { frames.push(f); writeFileSync(raw, shape.clear ? overSquares(data, shape.w) : data, { flag: 'a' }); },
     });
     if (!r.pictures) return { lines: [`${name}  ${r.seconds.toFixed(2)}s  sound alone; hear it with make, then kurgu look ${name} --sound`] };
+    const is = [changedIn(knobs), [...job.pieces.keys()].map((id) => pieceIs(p, id))];
     const layout = sheetLayout(frames.length, r.w / r.h, { maxW: w ?? profile().maxW });
-    const { file } = await deliver(p, 'look', `${name}-drawn-${mark(code, frames)}.jpg`, { types: ['.jpg'] }, (out) => drawSheet(p, {
+    const { file } = await deliver(p, 'look', `${name}-drawn-${mark(code, frames, is)}.jpg`, { types: ['.jpg'] }, (out) => drawSheet(p, {
       input: ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${r.w}x${r.h}`, '-r', '1', '-i', raw], cells: frames.map((f) => ({ label: `${(f / fps).toFixed(2)}` })), fps, layout, out,
     }));
-    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, file, `${sizeLine(layout.W, layout.H)} | ${times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`] };
+    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`] };
   } finally { rmSync(raw, { force: true }); }
+}
+
+// One picture of the middle of it, no larger than most: { w, h, data } with four bytes for every dot, or null for music. set: values that are only tried.
+export async function picture(dir, given, { set = {}, most = 640, signal } = {}) {
+  const p = openProject(dir);
+  const name = checkName(p, given);
+  const code = codeOf(p, name);
+  let full = null;
+  const r = await runCode({
+    code, ...sizeOf(p, name), fps: canvasOf(p).fps, frames: [0.5], share: true, wantSound: false, knobs: valuesOf(knobsIn(p, name, code, withSet(knobsOf(code), notes(p)[name]?.knobs, set))),
+    uses: (want) => fetchUses(p, want, jobOf(name)), signal, each: async (_, data) => { full = data; },
+  });
+  if (!full) return null;
+  const by = Math.max(1, Math.ceil(Math.max(r.w, r.h) / most));
+  const [w, h, from] = [Math.floor(r.w / by), Math.floor(r.h / by), r.clear ? overSquares(full, r.w) : full];
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+    let sum = 0;
+    for (let j = 0; j < by; j++) for (let i = 0; i < by; i++) sum += from[((y * by + j) * r.w + x * by + i) * 4 + c];
+    data[(y * w + x) * 4 + c] = sum / by ** 2;
+  }
+  return { w, h, data };
 }
 
 // ---- making it
@@ -254,7 +332,10 @@ async function makeNow(dir, given, { progress, signal }) {
   const part = `drawn/${name}.${process.pid}`;
   const parts = [`${part}.p.mov`, `${part}.p.mp4`, `${part}.f32`, `${part}.mp4`, `${part}.mov`, `${part}.wav`];
   let [writer, done, count] = [null, 0, 1];
-  const [lines, used] = [[], []];
+  const lines = [];
+  const knobs = knobsIn(p, name, code);
+  const job = jobOf(name);
+  let [made, from] = [null, null];
   // Also where something is shown that was made of it, like its way backwards.
   const isOf = (id) => !!id && originOf(p, id) === name;
   const seen = [...p.state.clips, ...p.state.overs];
@@ -263,9 +344,12 @@ async function makeNow(dir, given, { progress, signal }) {
   const aside = [];
   try {
     const r = await runCode({
-      code, ...sizeOf(p, name), fps, uses: (want) => fetchUses(p, want, used), signal,
+      code, ...sizeOf(p, name), fps, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
       begin: async (s) => {
         ({ count } = s);
+        // What it is made from is what lies there now; whatever is changed until it is done makes it old.
+        from = { ownSize: s.ownSize, used: job.used, ...(job.pieces.size ? { pieces: [...job.pieces.keys()] } : {}) };
+        made = madeFrom(p, name, code, from, changedIn(knobs));
         if (!s.pictures && shown.length) fail(`"${name}" would have no picture any more, but ${shown[0].id} shows it; take that out first, or give the music another name`);
         if (!s.sound && heardIn.length) fail(`"${name}" would have no sound any more, but ${heardIn[0].id} plays it; take that out first`);
         if (!s.pictures) return;
@@ -302,8 +386,9 @@ async function makeNow(dir, given, { progress, signal }) {
       for (const was of aside) { moveInto(p.at(`${part}.old${was}`), place(p, name, was)); recordOutput(p, place(p, name, was)); }
       throw e;
     }
-    const from = { ownSize: r.ownSize, used };
-    await noting(dir, () => note(openProject(dir), name, { made: madeFrom(p, name, code, from), from }));
+    await noting(dir, () => note(openProject(dir), name, { made, from }));
+    const old = shownIn(openProject(dir), name).filter((d) => d.state === 'changed').map((d) => d.name);
+    if (old.length) lines.push(`  ${old.join(', ')} ${old.length > 1 ? 'show' : 'shows'} it as it was before: ${old.map((d) => `kurgu draw ${d} make`).join('; ')}`);
     for (const c of [...shown, ...heardIn].filter((x) => x.src === name)) {
       const end = (c.out * (c.speed ?? 1)) / fps;
       if (end > r.seconds + 0.5 / fps) lines.push(`  ${c.id} goes on to ${end.toFixed(2)}s of it, but it ends at ${r.seconds.toFixed(2)}s now: make that one shorter`);

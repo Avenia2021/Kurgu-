@@ -28,6 +28,12 @@ const REST = 2 * 3_600_000;
 const KNOW = 'Bütün çekimleri tanı: notu olmayan her dosyaya bak, dinle ve notunu yaz.';
 const THINK = (n) => `Then think up ${n} new ideas for films out of these recordings and store them with "idea add". They have to differ from each other and from all that are there already, in form, length and mood. Begin with the one you believe in most.\n\n${choose(n)}`;
 
+const MOST_EFFORT = 12 * 60; // minutes
+function effortOf(x) {
+  const n = x === undefined || x === null ? 0 : Number(x);
+  if (!Number.isInteger(n) || n < 0 || n > MOST_EFFORT) fail(`a film can be worked on for 1 to ${MOST_EFFORT} minutes`);
+  return n;
+}
 // claude: { program, tool, model, guides: { ideas, maker, critic }, guide(role), cwd, env }. openDesk(dir, more): the project of a film.
 // tell(parts): it changed. isOpen(dir): the user has this film on the timeline just now.
 // longest: after so many hours it gives up waiting for a limit.
@@ -53,7 +59,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     const { ideas, notes } = readStudio(root);
     let known = { files: 0, noted: 0, fresh: [] };
     try { const p = openProject(root); const all = recorded(p); const fresh = unknown(p, notes); known = { files: all.length, noted: all.length - fresh.length, fresh }; } catch { /* nothing is read in yet */ }
-    set({ ideas: ideas.map(({ work, ...i }) => ({ ...i, ...(work ? { step: work.step } : {}) })), order: queue().map((i) => i.id), known, way: way() });
+    set({ ideas: ideas.map(({ work, ...i }) => ({ ...i, ...(work ? { step: work.step } : {}), ...(work?.round ? { turns: { round: work.round, kept: work.kept ?? 0, spent: Math.round((work.spent ?? 0) / 60_000), enough: !!work.enough } } : {}) })), order: queue().map((i) => i.id), known, way: way() });
   }
   const hands = openHands({ dir: root });
   const ideas = openIdeas(root, { hands, claude: { ...claude, guide: claude.guides.ideas }, way, patience, changed: look, tell: (talk) => set({ talk }) });
@@ -255,14 +261,26 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     stopTalk: () => ideas.stop(),
     newTalk: () => ideas.newTalk(),
     neon: ({ yes }) => ideas.neon(yes === true),
-    approve: ({ id }) => change(id, (i) => {
+    // effort: for how many minutes it is made better, all in all; none for once.
+    approve: ({ id, effort }) => change(id, (i) => {
       if (['making', 'approved'].includes(i.state)) return;
       if (!i.scenes.length) fail('this idea has no scenes yet; talk about it first');
+      const minutes = effortOf(effort);
       Object.assign(i, { state: 'approved', approvedAt: new Date(now()).toISOString() });
+      if (minutes) i.effort = minutes; else delete i.effort;
       delete i.note;
     }).then(begin),
+    // A film that is done is made better for so long. It is there all the while as it went out.
+    more: ({ id, effort }) => change(id, (i) => {
+      const minutes = effortOf(effort);
+      if (i.state !== 'done' || !i.files?.length) fail('this film is not done yet');
+      if (!minutes) fail('say for how long');
+      Object.assign(i, { state: 'approved', approvedAt: new Date(now()).toISOString(), effort: minutes, work: { step: 'weigh' } });
+    }).then(begin),
+    // It goes out as the best it has been, when the turn it is in is over.
+    enough: ({ id }) => change(id, (i) => { if (i.state === 'making' && i.effort && i.work) i.work.enough = true; }),
     // Back among the ideas. What was made of it so far stays.
-    hold: ({ id }) => change(id, (i) => { if (i.state === 'approved') { i.state = i.files?.length ? 'done' : 'new'; delete i.wishes; } }),
+    hold: ({ id }) => change(id, (i) => { if (i.state === 'approved') { i.state = i.files?.length ? 'done' : 'new'; delete i.wishes; if (i.files?.length) { delete i.work; delete i.effort; } } }),
     drop: ({ id }) => change(id, (i) => { if (i.state === 'making' && stop) fail('this film is being made; stop it first'); i.state = 'dropped'; delete i.work; }),
     bringBack: ({ id }) => change(id, (i) => { if (i.state === 'dropped') i.state = i.files?.length ? 'done' : 'new'; }),
     wish({ id, text }) {

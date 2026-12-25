@@ -1,0 +1,19 @@
+/* The panel for sounds that a service makes, and the text in the question for one. */
+#soundsheet { margin: auto; width: min(560px, 94vw); max-height: 94vh; overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #3a4148; border-radius: 12px; padding: 22px; }
+#soundsheet::backdrop { background: #000a; }
+#soundsheet h1 { font-size: 20px; font-weight: 600; margin-bottom: 14px; }
+#soundsheet form { display: grid; gap: 14px; }
+#soundsheet p { color: var(--soft); font-size: 14px; }
+#soundsheet label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; justify-items: start; }
+#soundsheet :is(input, textarea) { font-weight: 400; font-size: 15px; background: var(--bg); border: 1px solid #4a5159; border-radius: 8px; padding: 7px 10px; }
+#soundsheet :is(input, textarea)::placeholder { color: #8b939b; }
+#soundsheet textarea { width: 100%; resize: vertical; scrollbar-width: thin; }
+#soundkey { width: 100%; -webkit-text-security: disc; }
+#soundseconds { width: 110px; }
+#soundvoice { max-width: 100%; font-weight: 400; }
+#soundsheet .kinds, #soundsheet .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#soundsheet .kinds button[aria-pressed="true"] { background: #ffffff24; border-color: var(--accent); }
+#soundsheet .status { margin-top: 14px; color: var(--text); overflow-wrap: anywhere; }
+#soundsheet .status:empty { display: none; }
+#soundsheet .status.bad { color: var(--bad); }
+.claude .soundwords { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: #0003; max-height: 220px; overflow-y: auto; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
