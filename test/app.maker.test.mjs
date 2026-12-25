@@ -98,12 +98,13 @@ describe('a film', () => {
   // Some draw one plain picture and leave it there for the whole film.
   const FIVE = { scenes: ['0-1', '1-2', '2-3', '3-4'].map((at, k) => ({ at, see: `yer ${k}`, from: 'drawn' })) };
   const ONE = `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\nSAY Film`;
+  const CAMERA = `${RUN('draw', 'kum', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { k.camera(x, t, [[0, [0.5, 0.5], 1], [1, [0.3, 0.5], 2], [2, [0.7, 0.5], 3]], () => {});')}\n${RUN('draw', 'kum', 'make')}`;
   test('that looks at one spot although its concept leads through four is not taken for done', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
     await make();
     assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
     assert.match(sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t)), /4 drawn scenes[\s\S]*only 1 drawing[\s\S]*k\.camera/);
   }, { idea: FIVE, plan: [['^Make this film', ONE], ['^Look at this film', 'SAY NOTHING'],
-    ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { k.camera(x, t, [[0, [0.5, 0.5], 1], [1, [0.3, 0.5], 2], [2, [0.7, 0.5], 3]], () => {});')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
+    ['^Somebody who saw', `${CAMERA}\nSAY Oldu`]] }));
 
   // Two versions are compared; what is not better is as if it had never been.
   const LONG = (...plan) => [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ...plan];
@@ -125,6 +126,17 @@ describe('a film', () => {
     assert.equal(existsSync(join(dir, STUDIO, idea().folder, '.kurgu', 'best')), false);
   }, { plan: LONG(['^This film is finished', 'SAY WEAK: 1. Başı zayıf'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.5')}\nSAY Kısalttım`],
     ['^Here are two versions', 'SAY BETTER: A\\nWEAK: 1. Daha büyük olsun'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.8')}\nSAY Azıcık`], ['^Here are two versions', 'SAY BETTER: A\\nNOTHING']) }));
+
+  test('that still looks at one spot is told so in every turn, and a turn that is better stays all the same', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ dir, make, sent, idea }) => {
+    await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
+    await make();
+    const raises = sent().map((n) => n.text).filter((t) => /^The film is good enough/.test(t));
+    assert.equal(raises.length, 2);
+    for (const t of raises) assert.match(t, /only 1 drawing[\s\S]*a drawing of its own/);
+    assert.deepEqual(idea().tour, { rounds: 2, kept: 2 });
+  }, { idea: FIVE, plan: [['^Make this film', ONE], ['^Look at this film', 'SAY NOTHING'], ['^Somebody who saw', 'SAY Baktım'], ['^This film is finished', 'SAY NOTHING'],
+    ['^The film is good enough', `${RUN('do', 'trim c1 out=3.9')}\nSAY Bir`], ['^Here are two versions', 'SAY BETTER: B\\nNOTHING'],
+    ['^The film is good enough', `${CAMERA}\nSAY İki`], ['^Here are two versions', 'SAY BETTER: A\\nNOTHING']] }));
 
   test('that was given hours goes out before they are over when nothing gets better any more', () => studio(async ({ dir, make, told, idea }) => {
     await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
