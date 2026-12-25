@@ -95,6 +95,16 @@ describe('a film', () => {
     ['^Look at this film', 'SAY NOTHING'],
     ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw', 'export function sound(a, k) { k.sfx(a, "thud", 1); }\nexport function draw')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
 
+  // Some draw one plain picture and leave it there for the whole film.
+  const FIVE = { scenes: ['0-1', '1-2', '2-3', '3-4'].map((at, k) => ({ at, see: `yer ${k}`, from: 'drawn' })) };
+  const ONE = `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\nSAY Film`;
+  test('that looks at one spot although its concept leads through four is not taken for done', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
+    assert.match(sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t)), /4 drawn scenes[\s\S]*only 1 drawing[\s\S]*k\.camera/);
+  }, { idea: FIVE, plan: [['^Make this film', ONE], ['^Look at this film', 'SAY NOTHING'],
+    ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { k.camera(x, t, [[0, [0.5, 0.5], 1], [1, [0.3, 0.5], 2], [2, [0.7, 0.5], 3]], () => {});')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
+
   // Two versions are compared; what is not better is as if it had never been.
   const LONG = (...plan) => [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ...plan];
   test('that was given hours is tried again and again, and only what is better stays', () => studio(async ({ dir, make, told, sent, started, idea }) => {

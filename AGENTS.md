@@ -312,6 +312,7 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   durdurmaz, kendileri bakar.
 - İlk izleyen kusurları ve zayıf sahneleri ayrı söyler. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
 - Filmin tuvali baştan tam boydur (`openFilm`), uzunluğunu konseptle `maker.mjs` içindeki `wrongLength` karşılaştırır: ölçülebilen şey kimsenin gözüne bırakılmaz.
+- Tek yerde kalan filmi `maker.mjs` içindeki `oneSpot` söyler, ama yalnız izleyenin bulduklarının yanında: `measured`a girseydi, başka her şeyi daha iyi olan bir tur sırf bu yüzden geri alınırdı.
 - Filmin yazışmasında talimatın kendisi değil Türkçe kısası görünür (`show`). `addressBook` yalnız onu öğrenir: konsepti yazan da bir Claude'dur.
 - Gece kimse yokken hiçbir bekleyiş sonsuz değildir: sessiz kalan fikirci ve uzayan dosya çıkarma `patience` ile kesilir, açık kalan soru beş dakika
   sonra "hayır" sayılır, ne zaman biteceği bilinmeyen sınır en çok 12 saat beklenir. Üretim neden durduysa `.kurgu/studio/note.json` içinde kalır.

@@ -8,7 +8,7 @@ import { changeStudio, findIdea, formatIdea, isPicture, isPost, pictureName, rea
 import { openMaker } from './makers.mjs';
 import { doingOf } from './desk.mjs';
 import { UserError } from '../errors.mjs';
-import { drawings } from '../drawing.mjs';
+import { codeOf, drawings } from '../drawing.mjs';
 import { metas } from '../ingest.mjs';
 import { openProject, originOf } from '../project.mjs';
 import { backToBest, bestOf, forgetBest, keepBest } from '../rewind.mjs';
@@ -245,6 +245,19 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     if (p.state.music.length || [...p.state.clips, ...p.state.overs].some((c) => c.hear || (!c.mute && all(c.src).audio))) return '';
     return 'Nothing at all is heard in this film, but the concept tells of sounds. Take them out of the recordings, or give the drawings a sound() (k.sfx, k.tune), at the seconds at which things are seen.';
   }
+  // A concept that leads through many drawn scenes, and a film that stays at one spot. Only whoever looks at the film is told:
+  // a version that is better in everything else is not thrown away for it.
+  function oneSpot({ scenes }) {
+    const asked = scenes.filter((x) => /\bdrawn\b/i.test(x.from ?? '')).length;
+    if (asked < 4) return '';
+    const p = openProject(dir);
+    const own = new Set(drawings(p).map((d) => d.name));
+    const shown = [...p.state.clips, ...p.state.overs].filter((c) => own.has(originOf(p, c.src)));
+    const names = [...new Set(shown.map((c) => originOf(p, c.src)))];
+    const views = new Set(shown.map((c) => JSON.stringify([originOf(p, c.src), c.zoom, c.x, c.y, c.path]))).size;
+    if (!names.length || views * 2 > asked || names.some((n) => /\bk\.camera\s*\(/.test(codeOf(p, n)))) return '';
+    return `The concept has ${asked} drawn scenes, each seen from a place of its own; the film shows only ${names.length} drawing${names.length > 1 ? 's' : ''} (${names.join(', ')}), and never from nearer or from elsewhere. Lead through the scenes with k.camera, or draw those that happen elsewhere on their own; what a scene is about fills the picture.`;
+  }
   // What can be seen of a post, and what keeps the rest from being seen.
   async function pictures() {
     const quit = new AbortController();
@@ -278,7 +291,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const seen = post ? await pictures() : null;
         const found = seen && !seen.pictures.length ? 'NOTHING' : (await critic(seen)).trim();
         // What can be measured is not left to somebody's eye.
-        const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, post ? seen.faults.join('\n') : measured(idea)].filter(Boolean).join('\n\n');
+        const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, post ? seen.faults.join('\n') : [measured(idea), oneSpot(idea)].filter(Boolean).join('\n\n')].filter(Boolean).join('\n\n');
         const clean = !faults;
         await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !/^\W*NOTHING\W*$/i.test(found) || !!(seen && !seen.pictures.length), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
       } else if (step === 'weigh') {

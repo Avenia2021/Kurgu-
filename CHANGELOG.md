@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.30.0 (2026-12-25)
+
+- **Tek yerde kalan film geri döner:** Fikir en az dört çizilen sahne istiyor ama film onları hep aynı yerden gösteriyorsa, Kurgu bunu kendisi ölçer ve filmi yapana düzelttirir. En çok ChatGPT'nin filmlerinde işe yarar.
+
 ## 2.29.0 (2026-12-25)
 
 - **Fikirler izleyecek kişiden başlar:** Yapay zekâ önce bunu kimin, nerede, ne yaparken göreceğini yazar; listesinin en az üçte biri o andan yola çıkar. Post fikirleri de öyle.
