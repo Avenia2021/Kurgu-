@@ -101,6 +101,68 @@ export function craft(k) {
     drop: (p) => { p.moveTo(0, -1); p.bezierCurveTo(0.12, -0.78, 0.5, -0.6, 0.5, -0.32); p.bezierCurveTo(0.5, 0.1, -0.5, 0.1, -0.5, -0.32); p.bezierCurveTo(-0.5, -0.6, -0.12, -0.78, 0, -1); p.closePath(); },
     tall: (p) => p.roundRect(-0.3, -1, 0.6, 1, 0.28),
   };
+  // A hand with its arm, drawn along +x from the wrist (0) to the fingertips (1). Every finger is a curve: root, two that bend it, tip; the thumb is the last one.
+  const POSES = {
+    open: { to: [0.62, 0], ways: [[0.5, -0.19, 0.64, -0.24, 0.78, -0.3, 0.9, -0.34], [0.54, -0.065, 0.7, -0.08, 0.86, -0.1, 1.02, -0.11], [0.53, 0.065, 0.69, 0.08, 0.84, 0.1, 0.99, 0.12], [0.48, 0.18, 0.6, 0.22, 0.72, 0.27, 0.83, 0.31], [0.14, -0.14, 0.24, -0.3, 0.36, -0.42, 0.5, -0.5]] },
+    point: { to: [1.04, -0.17], ways: [[0.5, -0.17, 0.68, -0.18, 0.86, -0.18, 1.02, -0.17], [0.5, -0.05, 0.66, -0.07, 0.72, -0.02, 0.6, 0.01], [0.49, 0.07, 0.64, 0.06, 0.69, 0.1, 0.58, 0.13], [0.46, 0.17, 0.58, 0.17, 0.62, 0.2, 0.53, 0.22], [0.14, -0.13, 0.28, -0.24, 0.42, -0.2, 0.56, -0.08]] },
+    pinch: { to: [0.93, -0.12], ways: [[0.48, -0.12, 0.66, -0.3, 0.86, -0.32, 0.93, -0.15], [0.52, -0.02, 0.7, -0.14, 0.84, -0.12, 0.86, 0], [0.5, 0.08, 0.66, 0.02, 0.78, 0.05, 0.78, 0.14], [0.46, 0.17, 0.58, 0.14, 0.67, 0.17, 0.66, 0.25], [0.16, -0.1, 0.4, -0.16, 0.66, -0.06, 0.92, -0.08]] },
+    grip: { to: [0.62, 0], ways: [[0.42, -0.2, 0.62, -0.25, 0.8, -0.24, 0.74, -0.16], [0.44, -0.07, 0.66, -0.11, 0.84, -0.1, 0.77, -0.03], [0.44, 0.06, 0.65, 0.03, 0.82, 0.04, 0.75, 0.1], [0.42, 0.18, 0.6, 0.16, 0.74, 0.17, 0.68, 0.22], [0.12, -0.08, 0.2, -0.36, 0.5, -0.44, 0.68, -0.34]] },
+  };
+  const THICK = [0.066, 0.07, 0.067, 0.058, 0.078];
+  const hand = (x, { at = [0.5, 0.5], from = [0.8, 1.2], size = 0.3, pose = 'open', close = 1, skin = '#d99a72', sleeve = '#33415c', flip = false, held = null } = {}) => {
+    const want = POSES[pose];
+    if (!want) throw new Error(`there is no pose "${pose}" (${Object.keys(POSES).join(', ')})`);
+    if (![at, from].every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error('k.hand: at and from are places in shares of the picture, e.g. { at: [0.5, 0.4], from: [0.8, 1.2] }');
+    const L = size * unit; const u = Math.max(0, Math.min(1, close));
+    const [tx, ty] = [at[0] * k.w, at[1] * k.h];
+    const angle = Math.atan2(ty - from[1] * k.h, tx - from[0] * k.w);
+    const ways = want.ways.map((way, n) => way.map((v, i) => POSES.open.ways[n][i] + (v - POSES.open.ways[n][i]) * u));
+    const finger = ([ax, ay, bx, by, cx, cy, dx, dy], r) => {
+      const [one, other] = [[], []];
+      let turn = 0;
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16; const s = 1 - t;
+        const [px, py] = [s * s * s * ax + 3 * s * s * t * bx + 3 * s * t * t * cx + t * t * t * dx, s * s * s * ay + 3 * s * s * t * by + 3 * s * t * t * cy + t * t * t * dy];
+        turn = Math.atan2(s * s * (by - ay) + 2 * s * t * (cy - by) + t * t * (dy - cy), s * s * (bx - ax) + 2 * s * t * (cx - bx) + t * t * (dx - cx));
+        const q = r * (1.06 - 0.22 * t + 0.05 * Math.sin(t * 9));
+        one.push([px + Math.sin(turn) * q, py - Math.cos(turn) * q]); other.unshift([px - Math.sin(turn) * q, py + Math.cos(turn) * q]);
+      }
+      const p = new Path2D();
+      one.forEach(([px, py], i) => (i ? p.lineTo(px * L, py * L) : p.moveTo(px * L, py * L)));
+      p.arc(dx * L, dy * L, r * 0.86 * L, turn - Math.PI / 2, turn + Math.PI / 2);
+      other.forEach(([px, py]) => p.lineTo(px * L, py * L));
+      const root = Math.atan2(by - ay, bx - ax);
+      p.arc(ax * L, ay * L, r * 1.06 * L, root + Math.PI / 2, root + Math.PI * 1.5);
+      p.closePath();
+      return { p, turn };
+    };
+    const shade = (p, x0, y0, x1, y1, much) => { x.save(); x.clip(p); const g = x.createLinearGradient(x0 * L, y0 * L, x1 * L, y1 * L); g.addColorStop(0, `rgba(255,235,215,${0.22 * much})`); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(70,10,30,${0.34 * much})`); x.fillStyle = g; x.fill(p); x.restore(); };
+    x.save();
+    x.translate(tx, ty); x.rotate(angle); if (flip) x.scale(1, -1);
+    x.translate(-(POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, -(POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L);
+    // The arm goes on until it is out of the picture, wherever it comes from.
+    const far = -(k.w + k.h) * 1.2;
+    const palm = new Path2D();
+    palm.moveTo(-0.5 * L, -0.175 * L); palm.lineTo(-0.04 * L, -0.165 * L); palm.bezierCurveTo(0.1 * L, -0.17 * L, 0.2 * L, -0.26 * L, 0.42 * L, -0.265 * L);
+    palm.bezierCurveTo(0.56 * L, -0.27 * L, 0.6 * L, -0.12 * L, 0.6 * L, 0); palm.bezierCurveTo(0.6 * L, 0.14 * L, 0.56 * L, 0.24 * L, 0.42 * L, 0.245 * L);
+    palm.bezierCurveTo(0.2 * L, 0.25 * L, 0.1 * L, 0.17 * L, -0.04 * L, 0.165 * L); palm.lineTo(-0.5 * L, 0.175 * L); palm.closePath();
+    const draw = (n) => {
+      const { p, turn } = finger(ways[n], THICK[n]);
+      cut(x, p, skin, { lift: 0.45 });
+      const [, , , , , , dx, dy] = ways[n];
+      shade(p, 0.5, -0.36, 0.72, 0.3, 0.8);
+      // A nail, where the back of the finger is seen.
+      if (n < 4 ? pose !== 'grip' || u < 0.5 : true) { x.save(); x.clip(p); x.translate(dx * L, dy * L); x.rotate(turn); x.fillStyle = 'rgba(255,232,222,.62)'; x.beginPath(); x.ellipse(0.012 * L, 0, THICK[n] * 0.62 * L, THICK[n] * 0.5 * L, 0, 0, 6.3); x.fill(); x.restore(); }
+    };
+    const cloth = new Path2D(); cloth.moveTo(-0.3 * L, -0.25 * L); cloth.lineTo(far, -0.25 * L + far * 0.025); cloth.lineTo(far, 0.25 * L - far * 0.025); cloth.lineTo(-0.3 * L, 0.25 * L); cloth.closePath();
+    const things = () => { if (held) { x.save(); x.translate((POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, (POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L); if (flip) x.scale(1, -1); x.rotate(-angle); held(x, L); x.restore(); } };
+    const base = () => { cut(x, palm, skin, { lift: 0.6 }); shade(palm, 0.2, -0.27, 0.4, 0.27, 1); };
+    if (pose === 'pinch') { draw(4); things(); for (const n of [3, 2, 1, 0]) draw(n); base(); } else if (pose === 'grip') { base(); things(); for (const n of [3, 2, 1, 0, 4]) draw(n); } else { things(); draw(4); for (const n of [3, 2, 1, 0]) draw(n); base(); }
+    cut(x, cloth, sleeve, { lift: 1 });
+    const cuff = new Path2D(); cuff.roundRect(-0.36 * L, -0.27 * L, 0.13 * L, 0.54 * L, 0.03 * L); cut(x, cuff, sleeve, { lift: 0.7 });
+    x.restore();
+    return { x: tx, y: ty, angle };
+  };
   const figure = (x, { at = [0.5, 0.8], tall = 0.45, shape = 'loaf', colour = '#e8a04c', limbs = '#3a2430', hop: J = { up: 0, sx: 1, sy: 1 }, jump = 0.22, lean = 0, mood = 'open', look = [0, 0], arms = 'down', walk = null, turn = 1 } = {}) => {
     const body = typeof shape === 'function' ? shape : BODIES[shape];
     if (!body) throw new Error(`there is no shape "${shape}" (${Object.keys(BODIES).join(', ')})`);
@@ -276,5 +338,5 @@ export function craft(k) {
     }
     return at;
   };
-  return { paper, cut, say, figure, hop, shake, camera, eyes, finish, sfx, tune };
+  return { paper, cut, say, figure, hand, hop, shake, camera, eyes, finish, sfx, tune };
 }

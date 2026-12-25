@@ -341,6 +341,32 @@ export function draw(x, t, k) {
     await write(dir, 'kim', 'export const film = { seconds: 1 }; export function draw(x, t, k) { k.figure(x, { shape: "kedi" }); }');
     await refused(look(dir, 'kim', { times: ['0'] }), /no shape "kedi" \(loaf, round/);
   });
+  // What it holds is where it was asked for, and its arm never ends in the middle of the picture.
+  test('a hand holds a thing where it should be, and its arm comes from outside', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'el', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  const see = (px, py) => [...x.getImageData(Math.round(px * k.w), Math.round(py * k.h), 1, 1).data];
+  for (const pose of ['open', 'point', 'pinch', 'grip']) for (const flip of [false, true]) for (const from of [[0.9, 0.9], [0.5, 0.6], [-0.2, 0.4]]) {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+    let there = null;
+    const held = (y, L) => { const m = y.getTransform(); there = [m.e, m.f, m.b, m.a > 0, m.d > 0]; };
+    k.hand(x, { at: [0.5, 0.3], from, pose, flip, held, size: 0.3, sleeve: '#0000ff', skin: '#d99a72' });
+    const [px, py, slant, right, up] = there; const o = x.getTransform();
+    if (Math.abs(px - (o.a * 0.5 * k.w + o.e)) > 0.5 || Math.abs(py - (o.d * 0.3 * k.h + o.f)) > 0.5) throw new Error(pose + ' holds it elsewhere: ' + there);
+    if (Math.abs(slant) > 1e-6 || !right || !up) throw new Error(pose + ' holds it askew: ' + there);
+    const { data, width, height } = x.getImageData(0, 0, x.canvas.width, x.canvas.height); let edge = 0;
+    for (let i = 0; i < width * height; i++) { const [cx, cy] = [i % width, Math.floor(i / width)]; if ((cx < 1 || cy < 1 || cx >= width - 1 || cy >= height - 1) && data[i * 4] < 90 && data[i * 4 + 2] > 120) edge++; }
+    if (edge < 5) throw new Error(pose + ' has an arm that ends in the picture');
+  }
+}`);
+    await look(dir, 'el', { times: ['0'] });
+    for (const [n, what, why] of [['pat', "{ pose: 'fist' }", /no pose "fist" \(open, point, pinch, grip/], ['yer', '{ at: 0.5 }', /k\.hand: at/]]) {
+      await write(dir, n, `export const film = { seconds: 1 }; export function draw(x, t, k) { k.hand(x, ${what}); }`);
+      await refused(look(dir, n, { times: ['0'] }), why);
+    }
+  });
   // A picture that is only pushed about shows a black edge.
   test('a blow shakes the picture and never opens its edge', async () => {
     const dir = await project('say.mp4');

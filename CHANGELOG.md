@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.32.0 (2026-12-26)
+
+- **Çizimlerde hazır el:** Uzanır, gösterir, iki parmağıyla tutar, kavrar; açılıp kapanır, tuttuğu şey onunla gider, kolu hep karenin dışından gelir (`k.hand`). Yapay zekâ onu yalnız yerine koyar; her filmde sıfırdan çizince oyuncak ya da tahta gibi duruyordu.
+
 ## 2.31.0 (2026-12-25)
 
 - **Süre verilen film yamanmaz, yeniden çizilir:** Turlarda zayıf bulunan sahnenin yalnız yeri ya da rengi değişmesin diye, yapandan onu kendi çizimi olarak baştan yazması istenir.

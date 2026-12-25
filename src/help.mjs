@@ -723,6 +723,10 @@ carried from one to the next. There is no page, so no document: another canvas i
                          somebody with a face, arms, legs and a shadow; at: the feet; walk: steps, or left out; turn: -1 looks the other way.
                          shape: loaf round box drop tall, or your own (p) => ... in a box from -0.5 to 0.5 and -1 to 0 with the ground at 0
                          mood: open wide happy angry sad shut; arms: down up out. Gives { x, y, w, h }, for what you put on it
+  k.hand(x, { at: [0.5, 0.4], from: [0.8, 1.2], size: 0.35, pose: 'pinch', close: k.go(t, 1, 1.4), skin: '#d99a72', sleeve: '#33415c', flip: false, held: (x, L) => { ... } })
+                         a hand with its arm. at: where it touches or holds; from: where the arm comes from, outside the picture; size: its length
+                         pose: open point pinch (a slip, a crumb) grip (a pole, a handle, across the arm); close: 0 open to 1 in its pose, so that it takes hold
+                         held draws the thing between the fingers: upright, 0, 0 is at, L the length of the hand. Move at, and the thing goes along
   k.eyes(x, cx, cy, r, { mood: 'open wide happy shut', look: [1, 0] })   eyes that blink: anything becomes somebody
   k.hop(t, 3, 8, 5)      five jumps from second 3 to 8: { up, sx, sy }; y = ground - up * height, x.scale(sx, sy) with its feet at 0
   k.shake(x, t, 8.5, { size: 0.02 })   a blow at second 8.5: before anything is drawn; the edge of the picture never opens

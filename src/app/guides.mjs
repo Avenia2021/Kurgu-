@@ -135,7 +135,7 @@ of paper, with folds and shadows; a chat between two phones; a map or a machine 
 part in it: their photos and single pictures are the figures, their sounds are the sounds of that world. A line that is drawn between two
 clips, or a card with words, is no drawn film. Be generous: say what everything is made of, what moves in front and behind, what is funny or
 beautiful in each scene, what is heard; never "simple", "plain" or "flat". Say of every scene, too, where one looks from: the whole street, over a
-shoulder, a hand that fills the frame, along with whoever runs. Large hands and bare arms, faces of people and whole bodies come out clumsy when drawn: let things, animals and shadows act, and keep people small, from behind or outside the
+shoulder, a hand that fills the frame, along with whoever runs. Faces of people and whole bodies come out clumsy when drawn; a hand that takes, holds, points or tears does not (k.hand): let things, animals and shadows act, and keep people small, from behind or outside the
 picture. No two scenes in a row are seen from the same spot, and a film longer than ten seconds leads
 to at least three places or shots that surprise; a game, a list or a stage in one place needs that more than any other. Whether it can be drawn is the maker's worry, not yours.
 "plain": nothing can be drawn; then only recordings, words, music and photos make the film.
@@ -197,12 +197,13 @@ weaker than the concept wanted or missing. No Markdown, no commands, no names li
 // What makes a drawn scene look made and not generated.
 const DRAWING = `- First say to yourself what the scene is made of (paper, ink, wood, light) and keep to it. Three or four colours, one light, one typeface.
 - Whatever the scene is about is large: a figure takes at least a quarter of the height of the frame. In the first half second something moves already.
+- A hand is always k.hand, never drawn by eye: it opens, closes, and what it takes goes along with it (held).
 - Whoever acts in a scene is a k.figure: it has a face, limbs and the right size already. Then make it somebody of this film: a body of its own with shape,
   a crust, a hat, a crack, a way to walk; the same bare figure in every film looks like a template. Its mood changes with what happens to it.
 - A place has at least three layers: what is far behind, where it happens, something near. An empty wall with one line in it is no place.
 - Whoever or whatever comes again, in another scene or another film, is a drawing of its own: \`clear: true\`, a size it fills, knobs for its colours, its size and
   what it does. Make it, too, so that the user finds it on the left under "Çizim" and can change it. Scenes take it with \`uses\` and \`k.piece\`.
-- With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.cut, k.say, k.figure, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
+- With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.cut, k.say, k.figure, k.hand, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
 - What moves is heard. A drawn scene has a sound() of its own, with k.sfx, k.tune or notes of yours, at the very second it is seen. A film of drawings
   without any sound is not done.
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is

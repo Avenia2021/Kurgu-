@@ -286,6 +286,7 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   yan yana, sırasız çizer. Aynı kod başka dosya verecekse `drawing.mjs` içindeki `MAKES` artırılır.
 - Çizimin hazır parçaları (`k.paper`, `k.cut`, `k.say`...) `src/closed/craft.js` içindedir, `help.mjs` anlatır, `guides.mjs` içindeki `EXAMPLE` gösterir: ChatGPT kuralı okuyunca
   değil, örneği görünce uyuyor. Birinin çizdiği değişirse `MAKES` artırılır. Çalışan kodu bozan `swap` geri alınır (`swapSeen`).
+- Eli `k.hand` çizer (`craft.js`): her duruş, parmakların `open` ile arasında yürütülen eğrileridir, bu yüzden el her duruşa açılıp kapanır. Tuttuğu şeyi `held` çizer; duruşa göre parmakların arkasında, avucun önünde kalır.
 - Aynı yerde geçen sahne tek çizimdir; uzak, yakın ve kayan planı `k.camera` verir (`craft.js`). Kılavuzdaki örnek onu da gösterir: tek yerden bakan film, yalın Claude Code'un yaptığının gerisinde kaldı.
 - Çizimin ayarlarını (`export const knobs`) `knobs.mjs` kodu çalıştırmadan okur: yalnız düz değerler anlaşılır. Kapalı alan, kodun gerçekten verdiği adları okunanlarla karşılaştırır;
   uymuyorsa hata verir. Değiştirilen değer koda değil `drawn.json`a yazılır (`setKnobs`), koddaki değer sonradan değişirse düşer (`keptAfter`): son söz, son yazanındır. Yalnız koddan farklı olan saklanır.
