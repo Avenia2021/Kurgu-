@@ -34,6 +34,12 @@
 #concept .file span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 #concept .file small { color: var(--soft); }
 #concept .file button { padding: 3px 11px; font-size: 13px; background: var(--bg); }
+.pictures { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.pictures li { flex: 0 1 220px; min-width: 120px; display: grid; gap: 6px; }
+.pictures li > button { padding: 0; background: #000; overflow: hidden; display: block; }
+.pictures img { display: block; width: 100%; height: auto; }
+.pictures .row { min-height: 28px; justify-content: space-between; font-size: 13px; }
+.pictures .row button { padding: 3px 11px; font-size: 13px; }
 #wish { display: grid; gap: 8px; justify-items: start; }
 #wish textarea { width: 100%; resize: vertical; background: var(--panel); border: 1px solid #4a5159; border-radius: 8px; padding: 8px 10px; }
 .scenes { list-style: none; padding: 0; display: grid; gap: 2px; }

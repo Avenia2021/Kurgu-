@@ -1,17 +1,19 @@
 // The studio of a folder: its ideas, the talk about them, and the production, which makes one film after the other, for as long
 // as the user lets it.
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readJsonFile } from '../cache.mjs';
 import { setWay, wayOf, WAYS } from '../consent.mjs';
 import { fail, UserError } from '../errors.mjs';
+import { OWN } from '../film.mjs';
+import { inside } from '../inside.mjs';
 import { byOf, namesOf } from '../names.mjs';
 import { orderOf } from '../orders.mjs';
-import { choose, gather } from '../sparks.mjs';
-import { openProject, writeAtomic } from '../project.mjs';
-import { changeStudio, findIdea, readStudio, recorded, STUDIO, unknown } from '../studio.mjs';
+import { choose, choosePosts, gather, gatherPosts } from '../sparks.mjs';
+import { DONE, openProject, writeAtomic } from '../project.mjs';
+import { changeStudio, findIdea, isPicture, isPost, readStudio, recorded, STUDIO, unknown } from '../studio.mjs';
 import { openHands } from './hands.mjs';
 import { openIdeas } from './ideas.mjs';
 import { makeFilm, stopped } from './maker.mjs';
@@ -27,6 +29,8 @@ const REST = 2 * 3_600_000;
 
 const KNOW = 'Bütün çekimleri tanı: notu olmayan her dosyaya bak, dinle ve notunu yaz.';
 const THINK = (n) => `Then think up ${n} new ideas for films out of these recordings and store them with "idea add". They have to differ from each other and from all that are there already, in form, length and mood. Begin with the one you believe in most.\n\n${choose(n)}`;
+
+const THINK_POSTS = (n) => `Then think up ${n} new posts and store them with "idea add". They have to differ from each other and from all that are there already.\n\n${choosePosts(n)}`;
 
 const MOST_EFFORT = 12 * 60; // minutes
 function effortOf(x) {
@@ -45,10 +49,11 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
   let closed = false;
   // run: { id, title, step, share, doing, text, since, wait: { why, until } } of the film being made; note: why it stands still
   // loop: { until, left, ending } while it thinks up films by itself; ending: no more after this one.
+  // redraw: { id, post, share } of the picture of a post that is made anew with other knobs.
   // note: { text, kind, at }; it outlives the window, for who comes back in the morning.
   const noteFile = at('studio', 'note.json');
   const kept = readJsonFile(noteFile);
-  const parts = { root, name: basename(root) || root, known: null, ideas: [], order: [], way: way(), talk: null, run: null, loop: null, note: typeof kept?.text === 'string' ? kept : null, films: null };
+  const parts = { root, name: basename(root) || root, known: null, ideas: [], order: [], way: way(), talk: null, run: null, loop: null, note: typeof kept?.text === 'string' ? kept : null, films: null, redraw: null };
   const set = (change) => { Object.assign(parts, change); if (!closed) tell({ ...parts }); };
 
   const isWaiting = (i) => i.state === 'approved' || i.state === 'making';
@@ -75,8 +80,9 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     try { set({ films: await hands.ask('films', 'films') }); } catch (e) { if (e.code !== 'STOPPED') throw e; }
   };
   async function media(path, v) {
-    const [, kind, name] = /^(made|poster)\/(.+)$/.exec(path) ?? [];
+    const [, kind, name] = /^(made|poster|picture)\/(.+)$/.exec(path) ?? [];
     if (!kind) return null;
+    if (kind === 'picture') { try { return { file: pictureFile(name), type: 'image/png', keep: true }; } catch (e) { if (e instanceof UserError) return { gone: true }; throw e; } }
     const film = parts.films?.find((f) => f.name === name);
     if (!film || (v && v !== film.mark)) return { gone: true };
     // It may be taken away while someone looks at the list.
@@ -85,6 +91,50 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
       return { file: await hands.ask('posters', 'poster', { name }), type: 'image/jpeg', keep: true };
     } catch (e) { if (e instanceof UserError) return { gone: true }; throw e; }
   }
+
+  // ---- a post in the hands of the user
+
+  // Only a picture that belongs to a post here, and only while it lies among the finished files: studyo.json may come from somebody else.
+  function pictureFile(name) {
+    const file = join(root, name);
+    const isOne = parts.ideas.some((i) => isPost(i) && i.files?.some((f) => f.name === name));
+    return isOne && /\.png$/i.test(name) && inside(join(root, DONE), file) && existsSync(file) ? file : fail(`no such file: ${name}`);
+  }
+  // Its drawings lie in a project that is not the open one, so they get a process of their own, for the post that was touched last.
+  let bench = null; // { id, hands }
+  let [trying, redrawing] = [null, null];
+  async function benchOf(id, drawing) {
+    const i = parts.ideas.find((x) => x.id === id);
+    if (!isPost(i) || !OWN.test(i.folder ?? '') || !isPicture(drawing)) fail(`no such file: ${drawing}`);
+    if (stop && parts.run?.id === id) fail('this post is being made just now');
+    if (bench?.id === id) return bench.hands;
+    if (redrawing) fail('a drawing is being made already');
+    const old = bench;
+    bench = { id, hands: openHands({ dir: join(root, STUDIO, i.folder) }) };
+    const { hands: mine } = bench;
+    await old?.hands.close();
+    return mine;
+  }
+  const workshop = {
+    async knobs(post, { id }) { return (await benchOf(post, id)).ask('edit', 'knobs', { id }); },
+    async trial(post, { id, knobs }) {
+      const mine = await benchOf(post, id);
+      trying?.abort();
+      trying = new AbortController();
+      return mine.ask('trial', 'trial', { id, set: knobs }, { signal: trying.signal }).catch((e) => { if (e.code === 'STOPPED') return null; throw e; });
+    },
+    // What was set stays, also when the making is stopped.
+    async redraw(post, { id, knobs }) {
+      const mine = await benchOf(post, id);
+      if (redrawing) fail('a drawing is being made already');
+      trying?.abort();
+      redrawing = new AbortController();
+      set({ redraw: { id, post, share: 0 } });
+      const onProgress = (x) => { const share = Math.floor(x * 100) / 100; if (share > parts.redraw?.share) set({ redraw: { id, post, share } }); };
+      try { return await mine.ask('edit', 'redraw', { id, set: knobs }, { signal: redrawing.signal, onProgress }); } finally { redrawing = null; set({ redraw: null }); look(); }
+    },
+    stopRedraw() { redrawing?.abort(); },
+  };
 
   // ---- the production
 
@@ -162,7 +212,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
         if (said.trouble) throw troubled(said);
         await changeStudio(root, (s) => { for (const i of s.ideas) if (said.added.includes(i.id)) i.by = 'loop'; });
         look();
-        return said.added.length;
+        return readStudio(root).ideas.filter((i) => said.added.includes(i.id) && !isPost(i)).length;
       }, signal);
     } finally { signal.removeEventListener('abort', quit); }
   }
@@ -179,7 +229,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
       let next = queue().find((i) => !isOpen(join(root, STUDIO, i.folder ?? '-')));
       if (!next && queue().length) { set({ run: { id: queue()[0].id, title: queue()[0].title, step: null, since: now(), wait: { why: 'open', until: null } } }); await sleep(minute / 20, undefined, { signal }).catch(() => { throw stopped(); }); continue; }
       if (!next && parts.loop) {
-        next = readStudio(root).ideas.find((i) => i.state === 'new' && i.by === 'loop');
+        next = readStudio(root).ideas.find((i) => i.state === 'new' && i.by === 'loop' && !isPost(i));
         if (!next) {
           let found = 0;
           try { found = await invent(signal); away = null; } catch (e) {
@@ -200,7 +250,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
       set({ run: { id, title, step: next.work?.step ?? null, text: '', doing: null, since, wait: null } });
       try {
         await withClaude(() => makeFilm(root, id, {
-          openDesk, signal, claude: { ...claude, free: () => way() === 'free' },
+          openDesk, signal, claude: { ...claude, free: () => way() === 'free', draws: () => way() !== 'plain' },
           tell(x) { const moved = x.step !== parts.run?.step; set({ run: { id, title, since, wait: null, share: null, doing: null, text: '', ...x } }); if (moved) look(); },
         }), signal);
         failed = 0;
@@ -235,19 +285,26 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
 
   look();
   return {
-    root, parts, look, films, media,
+    root, parts, look, films, media, pictureFile, workshop,
     filmFile: (name) => filmFile(root, name),
     setAside: async ({ name, on }) => { set({ films: await hands.ask('films', 'aside', { name: String(name), on: on !== false }) }); },
-    get working() { return stop !== null || ideas.busy; },
+    get working() { return stop !== null || ideas.busy || redrawing !== null; },
     // What runs that must not be cut short without asking, in words for the user.
-    get doing() { return [stop && (parts.loop ? 'stüdyoda döngü sürüyor' : 'stüdyo film yapıyor'), !stop && ideas.busy && 'fikirci çalışıyor'].filter(Boolean); },
+    get doing() { return [stop && (parts.loop ? 'stüdyoda döngü sürüyor' : 'stüdyo film yapıyor'), !stop && ideas.busy && 'fikirci çalışıyor', redrawing && 'postun bir görseli yenileniyor'].filter(Boolean); },
     isMaking: (dir) => stop !== null && !!parts.run?.id && join(root, STUDIO, readStudio(root).ideas.find((i) => i.id === parts.run.id)?.folder ?? '-').toLowerCase() === dir.toLowerCase(),
     // ---- the ideas
-    think() {
+    think({ kind } = {}) {
+      if (kind === 'post') {
+        if (ideas.busy) fail('Claude is still answering here; wait for that or stop it');
+        const fresh = parts.known.fresh.length;
+        // A post can be drawn from nothing: not even a recording has to be there.
+        return hands.ask('films', 'create').then(() => { ideas.say({ show: 'Post fikirleri üret.', first: `${fresh ? `${KNOW} ` : ''}${gatherPosts(3, readStudio(root).ideas)}`, text: THINK_POSTS(3) }).catch(() => {}); });
+      }
       if (!parts.known.files) fail('nothing is read in here yet; a film needs recordings');
       const fresh = parts.known.fresh.length;
       const n = fresh && !parts.ideas.length ? 6 : 4;
       ideas.say({ show: fresh ? 'Çekimleri tanı ve fikir üret.' : 'Yeni fikirler üret.', first: `${fresh ? `${KNOW} ` : ''}${gather(n, readStudio(root).ideas)}`, text: THINK(n) }).catch(() => {});
+      return null;
     },
     say({ text, id }) {
       const words = String(text ?? '').trim();
@@ -265,7 +322,8 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     approve: ({ id, effort }) => change(id, (i) => {
       if (['making', 'approved'].includes(i.state)) return;
       if (!i.scenes.length) fail('this idea has no scenes yet; talk about it first');
-      const minutes = effortOf(effort);
+      if (isPost(i) && way() === 'plain') fail('a post is drawn, and in this folder nothing may be drawn');
+      const minutes = isPost(i) ? 0 : effortOf(effort); // a post is made once
       Object.assign(i, { state: 'approved', approvedAt: new Date(now()).toISOString() });
       if (minutes) i.effort = minutes; else delete i.effort;
       delete i.note;
@@ -273,6 +331,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     // A film that is done is made better for so long. It is there all the while as it went out.
     more: ({ id, effort }) => change(id, (i) => {
       const minutes = effortOf(effort);
+      if (isPost(i)) fail('a post is made once; say what is to be changed');
       if (i.state !== 'done' || !i.files?.length) fail('this film is not done yet');
       if (!minutes) fail('say for how long');
       Object.assign(i, { state: 'approved', approvedAt: new Date(now()).toISOString(), effort: minutes, work: { step: 'weigh' } });
@@ -325,21 +384,22 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     },
     // ---- for the rules of the calendar (calendar.mjs)
 
+    // They know only films: a post is never theirs, whatever the file says.
     // One idea for a day, which counts as approved, and is made at once. slot: the day, by which it is found again.
     async commission({ slot, text, show }) {
       if (ideas.busy) throw Object.assign(new UserError('Claude is still answering here; wait for that or stop it'), { code: 'BUSY' });
       const said = await ideas.say({ alone: true, show, first: `Nobody is here: ask nothing. ${parts.known.fresh.length ? 'First get to know the recordings that have no note. ' : ''}What comes in the next message, and has to fit all you gather:\n${text}\n\n${gather(1, readStudio(root).ideas)}`, text: `Nobody is here: ask nothing. ${text}\n\n${choose(1)}` });
       if (said.stopped) throw stopped();
       if (said.trouble) { const e = troubled(said); throw Object.assign(e, { message: whyNot(e), isTurkish: true }); }
-      const id = said.added.find((x) => findIdea(readStudio(root), x).scenes.length) ?? fail(`${namesOf(said.by ?? byOf(claude.model())).name} had no idea this time`);
+      const id = said.added.find((x) => { const i = findIdea(readStudio(root), x); return i.scenes.length && !isPost(i); }) ?? fail(`${namesOf(said.by ?? byOf(claude.model())).name} had no idea this time`);
       await change(id, (i) => Object.assign(i, { slot, by: 'rule', state: 'approved', approvedAt: new Date(now()).toISOString() }));
       begin();
       return id;
     },
-    ideaFor: (slot) => readStudio(root).ideas.findLast((i) => i.slot === slot && i.state !== 'dropped') ?? null,
+    ideaFor: (slot) => readStudio(root).ideas.findLast((i) => i.slot === slot && i.state !== 'dropped' && !isPost(i)) ?? null,
     // It belongs to its day no more. What was made of it stays, and what was not begun is an idea again.
     release: (id) => change(id, (i) => { delete i.slot; if (i.state === 'approved' && !i.work && !i.files?.length) i.state = 'new'; }),
     words: (x) => writeWords(root, { hands, claude, ...x }),
-    async close() { again = false; stop?.abort(); await job; await ideas.close(); closed = true; await hands.close(); },
+    async close() { again = false; stop?.abort(); await job; await ideas.close(); closed = true; await bench?.hands.close(); await hands.close(); },
   };
 }

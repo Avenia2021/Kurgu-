@@ -14,11 +14,11 @@ import { parseSize } from './ops.mjs';
 import { commit, DONE, filmed, filmMark, markOfFile, namesOf, openProject, readProject, replaceFile, saveProject, sourcePath, withLock } from './project.mjs';
 import { renderFinal } from './render.mjs';
 import { asShape, inShape } from './shapes.mjs';
-import { changeStudio, findIdea, readStudio, rootOf, STUDIO } from './studio.mjs';
+import { changeStudio, findIdea, isPost, readStudio, rootOf, STUDIO } from './studio.mjs';
 import { applyOps, DEFAULT_CANVAS } from './timeline.mjs';
 
 const plain = (text) => text.toLowerCase().replace(/ı/g, 'i').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-const OWN = /^f\d+(-[a-z0-9-]+)?$/;
+export const OWN = /^f\d+(-[a-z0-9-]+)?$/;
 export const folderName = (id, title) => [id, plain(title).slice(0, 26).replace(/-+$/, '')].filter(Boolean).join('-');
 const posix = (path) => path.split(sep).join('/');
 
@@ -80,8 +80,9 @@ const isIn = (canvas, shape) => Math.abs(ratio(canvas) / ratio(parseSize(shape))
 // Makes the project of a film, or brings it up to date with the recordings.
 export async function openFilm(rootDir, id) {
   const root = await readProject(rootDir);
-  if (!filmed(root).length) fail('nothing is read in here yet; a film needs recordings');
-  const { folder, title, shapes } = await changeStudio(rootDir, (s) => {
+  // A post can be drawn from nothing.
+  if (!filmed(root).length && !isPost(findIdea(readStudio(rootDir), id))) fail('nothing is read in here yet; a film needs recordings');
+  const { folder, title, shapes, kind } = await changeStudio(rootDir, (s) => {
     const idea = findIdea(s, id);
     // The file may come from somebody else, and a name can lead anywhere.
     if (!OWN.test(idea.folder ?? '')) idea.folder = folderName(id, idea.title);
@@ -113,7 +114,8 @@ export async function openFilm(rootDir, id) {
       if (said) film.state.said = said;
       // Also where the recordings are small: the words and what is drawn need not be.
       const { w, h } = film.state.canvas;
-      if (Math.min(w, h) < 1080 || !isIn(film.state.canvas, shapes[0])) film.state = applyOps(film.state, `canvas ${shapes[0]}`, context(film)).state;
+      const [size, post] = [parseSize(shapes[0]), kind === 'post'];
+      if (Math.min(w, h) < 1080 || !isIn(film.state.canvas, shapes[0]) || (post && w !== size.w)) film.state = applyOps(film.state, `canvas ${shapes[0]}`, context(film)).state;
     }
     mkdirSync(film.cache, { recursive: true });
     borrow(root, film);
@@ -137,6 +139,13 @@ function cleanTitle({ id, title }) {
 }
 const same = (a, b) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
 
+// The folder of a film in Bitenler, which stays its own.
+export const outOf = (rootDir, folder) => changeStudio(rootDir, (s) => {
+  const idea = s.ideas.find((i) => i.folder === folder) ?? fail(`${join(rootDir, STUDIO, folder)} is no film of the studio`);
+  if (!idea.out) { const name = cleanTitle(idea); idea.out = s.ideas.some((i) => i !== idea && i.out && same(i.out, name)) ? `${name} (${idea.id})` : name; }
+  return { ...idea };
+});
+
 // Makes the film of this folder in every shape its idea asks for. What is there already as it is now is not made again; a film
 // that was changed gets files of its own beside the older ones.
 // max: how many MB a file may have at most; what is there already serves if it is no larger.
@@ -144,13 +153,10 @@ export async function renderFilm(dir, { max, progress } = {}) {
   const rootDir = rootOf(dir);
   const folder = basename(dir);
   const mine = (s) => s.ideas.find((i) => i.folder === folder) ?? fail(`${dir} is no film of the studio`);
+  if (isPost(mine(readStudio(rootDir)))) return (await import('./carousel.mjs')).renderPost(dir, { progress });
   const p = await readProject(dir);
   if (!p.state.clips.length) fail('the timeline of this film is empty');
-  const { shapes, out } = await changeStudio(rootDir, (s) => {
-    const idea = mine(s);
-    if (!idea.out) { const name = cleanTitle(idea); idea.out = s.ideas.some((i) => i !== idea && i.out && same(i.out, name)) ? `${name} (${idea.id})` : name; }
-    return { shapes: idea.shapes, out: idea.out };
-  });
+  const { shapes, out } = await outOf(rootDir, folder);
   const files = [];
   for (const [i, shape] of shapes.entries()) {
     const mark = shape.replace(':', 'x');

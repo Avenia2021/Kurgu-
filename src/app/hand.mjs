@@ -21,6 +21,7 @@ import { still } from '../still.mjs';
 import { TRANSCRIPT } from '../transcript.mjs';
 import { boardOf, stripOf } from './board.mjs';
 import { knobsFor, redraw, trial } from './drawer.mjs';
+import { phonePictures } from '../carousel.mjs';
 
 const dir = process.cwd();
 const board = async () => boardOf(await readProject(dir));
@@ -106,6 +107,7 @@ const JOBS = {
   command: ({ args }, progress) => runHere(args, { within: dir, progress }),
   knobs: (what) => knobsFor(dir, what),
   trial: (what) => trial(dir, what),
+  phone: () => phonePictures(dir),
   redraw: (what, progress) => redraw(dir, what, progress),
   model: async (_, progress) => { await fetchModel({ tell: progress }); },
 };

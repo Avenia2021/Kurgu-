@@ -1,11 +1,13 @@
-// Makes one film of the studio from its concept to the finished files, step by step. Each step is written down as it begins, so
+// Makes one film of the studio, or one post,
+// from its concept to the finished files, step by step. Each step is written down as it begins, so
 // that a film whose work was cut short goes on where it was.
 import { spawn } from 'node:child_process';
 import { openFilm, clearFilm, giveBack } from '../film.mjs';
 import { byOf } from '../names.mjs';
-import { changeStudio, findIdea, formatIdea, readStudio } from '../studio.mjs';
+import { changeStudio, findIdea, formatIdea, isPicture, isPost, pictureName, readStudio } from '../studio.mjs';
 import { openMaker } from './makers.mjs';
 import { doingOf } from './desk.mjs';
+import { UserError } from '../errors.mjs';
 import { drawings } from '../drawing.mjs';
 import { metas } from '../ingest.mjs';
 import { openProject, originOf } from '../project.mjs';
@@ -42,6 +44,21 @@ const SHOWN = {
   raise: ({ work }) => `Stüdyo: Film hazır, süre var. Daha iyisini dene (${work.round}. tur).`,
   change: ({ wishes }) => `Stüdyo: Şunları değiştir:\n${wishes.join('\n')}`,
 };
+// The same for a post: pictures, and no timeline.
+const count = ({ scenes }) => `${scenes.length === 1 ? 'one picture' : `${scenes.length} pictures`}: ${scenes.length === 1 ? pictureName(1) : `${pictureName(1)} to ${pictureName(scenes.length)}`}`;
+const POST_ASKS = {
+  make: ({ root, id, idea }) => `Draw this post, from the beginning to the end, in ${idea.shapes[0]}. It has ${count(idea)}.\n\n${concept(root, id)}`,
+  mend: ({ root, id, idea }) => `Somebody who saw the post for the first time, on a phone, found this:\n\n${idea.work.faults}\n\nLook at every point yourself. Mend what is right; what is wrong or against the concept, leave.${idea.work.thrice ? ' Nobody looks after you this time: change only what is needed, and see at the end that every word is whole and lies under nothing.' : ''} A picture that is called weak is drawn anew with another picture idea for the same thought, not only shifted. Compare the old and the new one, and keep the better. Then look at all pictures side by side once more. It has ${count(idea)}.\n\n${concept(root, id)}`,
+  change: ({ root, id, idea }) => `The user has seen the finished post and wants this changed:\n\n${idea.wishes.map((w) => `- ${w}`).join('\n')}\n\nDo that and leave the rest as it is. The user may have turned knobs in the meantime: what they set stays. If it takes more or fewer pictures, change the concept first (idea set ${id} '{"scenes":[...]}', all pictures in their order), and then let the drawings follow it. It has ${count(idea)}.\n\n${concept(root, id)}`,
+};
+// A viewer always finds something, and every round costs as long as the drawing did: what could only be nicer has had its turn.
+const ONLY_BAD = 'only FAULTS and at most three: a word that cannot be read whole, a thing a stranger would take for something else, a part that is broken, missing or covered by mistake. What could merely be nicer stays as it is, and nothing is WEAK any more. If there is no such fault, answer with the single word NOTHING.';
+const POST_SHOWN = {
+  make: () => 'Stüdyo: Bu postu baştan sona çiz.',
+  mend: () => 'Stüdyo: Postu ilk kez gören biri kusurlar buldu. Haklı olduklarını düzelt.',
+  change: SHOWN.change,
+};
+const againPost = 'The work on this was cut short. Look with "draw" which pictures are there already, and go on from there; do not begin anew.\n';
 const NEXT = { make: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
 // So often in a row it may come out no better before the time that was given is over.
 const MISSES = 3;
@@ -55,8 +72,10 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
   const check = () => { if (signal.aborted) throw stopped(); };
   const ideaNow = () => findIdea(readStudio(root), id);
   const write = (change) => changeStudio(root, (s) => { const idea = findIdea(s, id); change(idea); return idea; });
+  const post = isPost(ideaNow());
   const free = claude.free();
   check();
+  if (post && claude.draws?.() === false) throw trouble('film', 'Post çizilerek yapılır, ama bu klasörde “Çizimsiz” seçili. Aşağıdan yolu değiştirip yeniden dene.');
   const { dir } = await openFilm(root, id);
   await write((i) => { i.state = 'making'; i.work ??= { step: i.wishes?.length ? 'change' : 'make' }; delete i.note; });
 
@@ -111,9 +130,20 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     return { text: texts.length ? `\n\nThis was looked up for you already:\n\n${texts.join('\n\n')}` : '', pictures };
   }
 
+  // The same for a post, which has nothing to look up: its pictures, as a phone shows them. seen: { pictures, faults }.
+  async function sees(seen) {
+    const { work: { twice, faults } } = ideaNow();
+    const by = claude.model();
+    if (viewer?.by !== by) leave();
+    const goesOn = twice && !!viewer;
+    viewer ??= newViewer(by);
+    const missing = seen.faults.length ? `\n\nNot to be seen yet, which is known already: ${seen.faults.join('; ')}` : '';
+    return looks(`${goesOn ? `The post was mended after what you found. How it is now stands above. Look whether each of your points is really better, and whether the mending spoiled something. Then answer in the same way, but ${ONLY_BAD}` : twice ? `This post was mended after somebody had found this:\n\n${faults}\n\nLook whether each of these points is really better now, and whether the mending spoiled something. Then say what is still wrong, but ${ONLY_BAD}` : 'Look at this post as somebody who scrolls past it on a phone, and say what is wrong with it.'}\n\nThe pictures stand above, in this order: ${seen.pictures.map((x) => x.n).join(', ') || 'none'}. Each is as large as on a phone.${missing}${goesOn ? '' : `\n\nRead this only after you have said to yourself what you see. ${concept(root, id)}`}`, seen.pictures.map((x) => x.data));
+  }
+
   // Someone who has never seen the film, and does not know who made it.
-  async function critic() {
-    tell({ step: 'critic', doing: 'Karelere bakıyor' });
+  async function critic(seenPost) {
+    if (post) return sees(seenPost);
     const { shapes, work: { twice, faults } } = ideaNow();
     const { text: seen, pictures } = await known('critic', [['show'], ['review'], ['look', 'tl', '-n', '24'], ...shapes.slice(1).map((s) => ['look', 'tl', '--as', s, '-n', '16'])]);
     // Who has seen it the first time knows the film and what was wrong: that one goes on, unless it was begun by another process or program.
@@ -175,7 +205,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     const guest = desk.guest('critic');
     const line = claude.tool(guest.run);
     const v = { by, guest, line, hear: null };
-    v.it = openMaker({ ...claude, free: false, guide: claude.guides.critic, model: by, url: line.url, key: line.key, cwd: dir, emit: (e) => v.hear?.(e) });
+    v.it = openMaker({ ...claude, free: false, guide: post ? claude.guides.postCritic : claude.guides.critic, model: by, url: line.url, key: line.key, cwd: dir, emit: (e) => v.hear?.(e) });
     return v;
   }
   function leave() {
@@ -215,7 +245,16 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     if (p.state.music.length || [...p.state.clips, ...p.state.overs].some((c) => c.hear || (!c.mute && all(c.src).audio))) return '';
     return 'Nothing at all is heard in this film, but the concept tells of sounds. Take them out of the recordings, or give the drawings a sound() (k.sfx, k.tune), at the seconds at which things are seen.';
   }
+  // What can be seen of a post, and what keeps the rest from being seen.
+  async function pictures() {
+    const quit = new AbortController();
+    const timer = setTimeout(() => quit.abort(), patience);
+    try { return await desk.pictures(AbortSignal.any([signal, quit.signal])); } catch (e) {
+      throw quit.signal.aborted && !signal.aborted ? trouble('film', 'Postun görselleri çizilirken takıldı.') : e;
+    } finally { clearTimeout(timer); }
+  }
   const measured = (idea) => [wrongLength(idea), notMade(), silent(idea)].filter(Boolean).join('\n\n');
+  const drawn = () => drawings(openProject(dir)).some((d) => isPicture(d.name));
   const clips = () => openProject(dir).state.clips.length;
   // Time in which nobody could work is not counted: a step that could not be done never comes here.
   let since = performance.now();
@@ -235,11 +274,13 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
       if (step === 'done') break;
       await write((i) => { i.work.begun = true; });
       if (step === 'critic') {
-        const found = (await critic()).trim();
+        tell({ step, doing: 'Karelere bakıyor' });
+        const seen = post ? await pictures() : null;
+        const found = seen && !seen.pictures.length ? 'NOTHING' : (await critic(seen)).trim();
         // What can be measured is not left to somebody's eye.
-        const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, measured(idea)].filter(Boolean).join('\n\n');
+        const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, post ? seen.faults.join('\n') : measured(idea)].filter(Boolean).join('\n\n');
         const clean = !faults;
-        await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !/^\W*NOTHING\W*$/i.test(found), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
+        await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !/^\W*NOTHING\W*$/i.test(found) || !!(seen && !seen.pictures.length), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
       } else if (step === 'weigh') {
         const found = await weigh();
         const nothing = !found.faults.replace(/\b(FAULTS|WEAK|BOLD|NOTHING)\b|[\W_]/g, '');
@@ -248,19 +289,24 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const faults = found.faults.slice(0, 8000);
         await next(over ? 'render' : 'raise', { ...found, faults, over: !!over });
       } else if (step === 'render') {
-        await files();
+        try { await files(); } catch (e) {
+          // A picture that cannot be drawn is mended first when it is tried again.
+          if (post && e instanceof UserError) await write((i) => { Object.assign(i.work, { step: 'mend', faults: e.message, begun: false }); });
+          throw e;
+        }
         await forgetBest(dir);
         await next('done');
       } else {
         const { text: seen } = step === 'make' && !begun ? await known('maker', [['know'], ['sources']]) : { text: '' };
-        const said = await ask(step, `${begun ? again : ''}${ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${seen}`, SHOWN[step](idea));
+        const said = await ask(step, `${begun ? (post ? againPost : again) : ''}${post ? POST_ASKS[step]({ root, id, idea }) : ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${seen}`, (post ? POST_SHOWN : SHOWN)[step](idea));
         if (step === 'raise') { await next('weigh', { claims: said.slice(0, 1500), chosen: said.replace(/\s+/g, ' ').trim().slice(0, 300) }); continue; }
-        if (!clips()) throw trouble('film', 'Çizelge boş kaldı.');
-        // What somebody found is looked at once more when it is mended; mending spoils things, too. Once is enough.
-        const more = step === 'mend' && idea.work.found && !idea.work.twice;
+        if (post ? !drawn() : !clips()) throw trouble('film', post ? 'Hiç görsel çizilmedi.' : 'Çizelge boş kaldı.');
+        // What somebody found is looked at once more when it is mended; mending spoils things, too. Once is enough for a film, a post is seen in a moment.
+        const { found, twice, thrice } = idea.work;
+        const more = step === 'mend' && found && (!twice || (post && !thrice));
         // What can be measured is measured again before the film goes out; it gets one more chance.
-        const left = step !== 'make' && !more && !idea.work.last ? [notMade(), silent(idea)].filter(Boolean).join('\n\n') : '';
-        await next(more ? 'critic' : left ? 'mend' : NEXT[step], { ...(more ? { twice: true } : {}), ...(left ? { last: true, faults: left } : {}), said: said.slice(0, 1500) });
+        const left = step !== 'make' && !more && !idea.work.last ? (post ? (await pictures()).faults : [notMade(), silent(idea)].filter(Boolean)).join('\n\n') : '';
+        await next(more ? 'critic' : left ? 'mend' : NEXT[step], { ...(more ? { twice: true, ...(twice ? { thrice: true } : {}) } : {}), ...(left ? { last: true, faults: left } : {}), said: said.slice(0, 1500) });
       }
     }
     giveBack(root, dir);

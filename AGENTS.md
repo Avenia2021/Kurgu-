@@ -309,12 +309,21 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir.
 - Filmi yapan notları ve kaynakları, ilk izleyen de çizelgeyi, `review`ı ve filmin karelerini ilk mesajda hazır bulur (`maker.mjs` içindeki `known`). Bakılamayan şey filmi
   durdurmaz, kendileri bakar.
-- İlk izleyen kusurları ve zayıf sahneleri ayrı söyler. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez.
+- İlk izleyen kusurları ve zayıf sahneleri ayrı söyler. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
 - Filmin tuvali baştan tam boydur (`openFilm`), uzunluğunu konseptle `maker.mjs` içindeki `wrongLength` karşılaştırır: ölçülebilen şey kimsenin gözüne bırakılmaz.
 - Filmin yazışmasında talimatın kendisi değil Türkçe kısası görünür (`show`). `addressBook` yalnız onu öğrenir: konsepti yazan da bir Claude'dur.
 - Gece kimse yokken hiçbir bekleyiş sonsuz değildir: sessiz kalan fikirci ve uzayan dosya çıkarma `patience` ile kesilir, açık kalan soru beş dakika
   sonra "hayır" sayılır, ne zaman biteceği bilinmeyen sınır en çok 12 saat beklenir. Üretim neden durduysa `.kurgu/studio/note.json` içinde kalır.
 - Serbest kod geri alınınca süren iş hemen kesilir ve kaldığı yerden onsuz sürer; açık projedeki Claude'u da `desk.agreed` durdurur.
+- Post da bir fikirdir (`studyo.json`da `kind: "post"`; filmde bu alan hiç yoktur): sahneleri görselleridir, süresi ve sesi yoktur. Her görsel, postun kendi
+  projesindeki bir çizimdir (`gorsel1`, `gorsel2`...; `studio.mjs` içindeki `pictureName`). `carousel.mjs` çizimin ortasındaki tek kareyi (`drawing.mjs` içindeki
+  `still`) PNG olarak `Bitenler`e yazar; hepsi çizilmeden hiçbiri yazılmaz. Boyunu kod da tuval de değil postun biçimi söyler (`postSize`). Değişen görsel yeni dosya
+  alır; fikrin `files` listesinde her `n`nin sonuncusu geçerlidir.
+- Postu `maker.mjs` filmle aynı adımlarla yapar, ama çizelge, `review` ve süre (`effort`) yoktur. İlk gören, görselleri telefondaki boyuyla mesajda hazır bulur
+  (`phonePictures`). Çizenin ve görenin kılavuzu ayrıdır (`guideText` içindeki `post`); çizen serbest kod yerine yalnız `kurgu draw` kullanır, "çizimsiz" klasörde post
+  yapılmaz. Dilek başka sayıda görsel istiyorsa çizen kendi konseptinin yalnız `scenes` alanını değiştirebilir (`permit`, `setIdea` içindeki `from`).
+- Postun projesi açık proje değildir: sayfadaki "Düzenle" `studio.mjs` içindeki `workshop` üstünden kendi süreciyle çalışır. Postu takvim, kural ve döngü hiç görmez
+  (`ideaFor`, `commission`, `produce`); fikirlere bakan yeni bir kod `isPost`u sormalıdır.
 - `outputs.mjs` `Bitenler` içindeki filmleri sayar; bulduklarını dosyanın izine (`mark`) göre `.kurgu/studio` içinde saklar. "Paylaşılacaklara ayır" sabit bağ
   kurar, geri alınca yalnız o bağı kaldırır.
 - Sayfada bir bölüm ancak gösterdiği değişince yeniden çizilir (`studio.js` içindeki `redraw`); yoksa yazılmakta olan söz silinir.

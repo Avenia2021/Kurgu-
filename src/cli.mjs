@@ -412,7 +412,7 @@ async function render(words, { final, out, encoder, max, as, force }) {
   // A film of the studio is made in all shapes of its idea, into the folder with the others.
   if (final && !as && !out && !max && !encoder && rootOf(p.dir) !== p.dir) {
     const { renderFilm } = await import('./film.mjs');
-    return say((await renderFilm(p.dir, { progress })).flatMap((x) => [resolve(rootOf(p.dir), x.name), `${x.shape}, ${x.seconds}s`]));
+    return say((await renderFilm(p.dir, { progress })).flatMap((x) => [resolve(rootOf(p.dir), x.name), x.n ? `picture ${x.n}, ${x.shape}` : `${x.shape}, ${x.seconds}s`]));
   }
   if (as) {
     const { renderShapes, shapesIn } = await import('./shapes.mjs');
@@ -465,7 +465,7 @@ async function keep(words, opts) {
 async function studioHere() {
   const { dir, openProject } = await projectHere();
   const studio = await import('./studio.mjs');
-  return { ...studio, openProject, root: studio.rootOf(dir) };
+  return { ...studio, openProject, dir, root: studio.rootOf(dir) };
 }
 async function know(words) {
   const { root, openProject, know: note, formatNotes } = await studioHere();
@@ -474,7 +474,7 @@ async function know(words) {
   return say((await note(root, words[0], words.slice(1).join(' '))).lines);
 }
 async function idea([first, second, third], { f }) {
-  const { root, addIdeas, setIdea, formatIdeas, formatIdea } = await studioHere();
+  const { dir, root, addIdeas, setIdea, formatIdeas, formatIdea } = await studioHere();
   const isSet = first === 'set';
   if (first !== 'add' && !isSet) {
     if (second !== undefined || f !== undefined) fail(`usage: ${usage('idea')}`);
@@ -483,7 +483,7 @@ async function idea([first, second, third], { f }) {
   const given = isSet ? third : second;
   if ((given === undefined) === (f === undefined) || (isSet && second === undefined) || (!isSet && third !== undefined)) fail(`usage: ${usage('idea')}`);
   const json = f === undefined ? given : (await import('./project.mjs')).decodeText(readFileSync(existsSync(f) ? f : fail(`no such file: ${f}`)), f);
-  return say((await (isSet ? setIdea(root, second, json) : addIdeas(root, json))).lines);
+  return say((await (isSet ? setIdea(root, second, json, { from: dir }) : addIdeas(root, json))).lines);
 }
 async function film([id]) {
   const { root } = await studioHere();

@@ -17,6 +17,7 @@ import { NO_PROFILE, resizeClear, scaleTo, TAGS, timescale } from './picture.mjs
 import { DRAWN, isLost, isOwnOutput, missing, moveInto, openProject, originOf, recordOutput, removed, signature, sourcePath, withLock, writeAtomic } from './project.mjs';
 import { parseSize } from './ops.mjs';
 import { readHear } from './pace.mjs';
+import { isPicture, postOf } from './studio.mjs';
 import { DEFAULT_CANVAS } from './timeline.mjs';
 import { parseRange, parseTime } from './timeparse.mjs';
 
@@ -29,8 +30,10 @@ const notes = (p) => readJsonFile(p.at('drawn.json')) ?? {};
 const noting = (dir, fn) => withLock(dir, 'drawn', fn);
 const note = (p, name, change) => { const all = notes(p); writeAtomic(p.at('drawn.json'), JSON.stringify({ ...all, [name]: { ...all[name], ...change } }, null, 1)); };
 const canvasOf = (p) => p.state.canvas ?? DEFAULT_CANVAS;
-// How large it is drawn: a second shape of another one has a size of its own, whatever its code says.
-const sizeOf = (p, name) => { const { w, h } = canvasOf(p); const own = notes(p)[name]?.size; return { size: own ?? [w, h], fixed: !!own }; };
+// How large it is drawn: a second shape of another one has a size of its own, whatever its code says. A picture of a post has the size it goes
+// out in, everywhere it is seen.
+const postSize = (p, name) => { const post = isPicture(name) && postOf(p.dir); if (!post) return null; const { w, h } = parseSize(post.shapes[0]); return [w, h]; };
+const sizeOf = (p, name) => { const { w, h } = canvasOf(p); const post = postSize(p, name); if (post) return { size: post, fixed: true }; const own = notes(p)[name]?.size; return { size: own ?? [w, h], fixed: !!own }; };
 // What a source shows: the file as it lies there now, and what kurgu made of it.
 function shows(p, id) {
   const of = originOf(p, id);
@@ -225,7 +228,7 @@ async function fetchUses(p, want, job) {
     if (meta.kind === 'audio') fail(`uses.${name}: "${id}" has no picture; for its sound write "${id} sound"`);
     if (meta.kind === 'video' && !rest.length) fail(`uses.${name}: which moment of "${id}"? e.g. "${id} 3.5"`);
     const at = meta.kind === 'image' ? 0 : Math.min(meta.frames - 1, Math.max(0, parseTime(rest[0], fps)));
-    const file = `draw-${i}.${process.pid}.png`;
+    const file = `draw-${job.way[0]}-${i}.${process.pid}.png`; // several drawings may be read for at once
     const info = meta.probe;
     const less = Math.min(1, 3840 / Math.max(info.w, info.h));
     const [w, h] = [info.w, info.h].map((v) => Math.max(2, 2 * Math.round((v * less) / 2)));
@@ -241,6 +244,8 @@ async function fetchUses(p, want, job) {
 }
 
 // ---- seeing it
+
+const MIDDLE = 0.5; // which part of the way the one picture lies that stands for the whole
 
 // See-through places are shown over small squares.
 function overSquares(data, w) {
@@ -266,6 +271,7 @@ export async function look(dir, given, { times, w, signal, knobs: tried } = {}) 
   const job = jobOf(name);
   const { fps } = canvasOf(p);
   const wanted = times?.map((t) => parseTime(t, fps));
+  const isStill = !times && !!postSize(p, name);
   const raw = p.at(`draw.${process.pid}.raw`);
   let frames = [];
   let shape = null;
@@ -273,7 +279,7 @@ export async function look(dir, given, { times, w, signal, knobs: tried } = {}) 
     writeFileSync(raw, '');
     // How long it is, only the code knows; so five moments are asked for as parts of it.
     const r = await runCode({
-      code, ...sizeOf(p, name), fps, frames: wanted ?? [0, 0.25, 0.5, 0.75, 1], share: !times, wantSound: false, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
+      code, ...sizeOf(p, name), fps, frames: wanted ?? (isStill ? [MIDDLE] : [0, 0.25, 0.5, 0.75, 1]), share: !times, wantSound: false, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
       begin: async (s) => { shape = s; },
       each: async (f, data) => { frames.push(f); writeFileSync(raw, shape.clear ? overSquares(data, shape.w) : data, { flag: 'a' }); },
     });
@@ -283,21 +289,29 @@ export async function look(dir, given, { times, w, signal, knobs: tried } = {}) 
     const { file } = await deliver(p, 'look', `${name}-drawn-${mark(code, frames, is)}.jpg`, { types: ['.jpg'] }, (out) => drawSheet(p, {
       input: ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${r.w}x${r.h}`, '-r', '1', '-i', raw], cells: frames.map((f) => ({ label: `${(f / fps).toFixed(2)}` })), fps, layout, out,
     }));
-    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`] };
+    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${isStill ? 'the picture as it goes out' : times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`] };
   } finally { rmSync(raw, { force: true }); }
 }
 
-// One picture of the middle of it, no larger than most: { w, h, data } with four bytes for every dot, or null for music. set: values that are only tried.
-export async function picture(dir, given, { set = {}, most = 640, signal } = {}) {
-  const p = openProject(dir);
+// The picture of the middle of it in full size: { w, h, clear, data } with four bytes for every dot, or null for music.
+export async function still(p, given, { set = {}, signal } = {}) {
   const name = checkName(p, given);
   const code = codeOf(p, name);
-  let full = null;
-  const r = await runCode({
-    code, ...sizeOf(p, name), fps: canvasOf(p).fps, frames: [0.5], share: true, wantSound: false, knobs: valuesOf(knobsIn(p, name, code, withSet(knobsOf(code), notes(p)[name]?.knobs, set))),
-    uses: (want) => fetchUses(p, want, jobOf(name)), signal, each: async (_, data) => { full = data; },
+  let data = null;
+  const { w, h, clear } = await runCode({
+    code, ...sizeOf(p, name), fps: canvasOf(p).fps, frames: [MIDDLE], share: true, wantSound: false, knobs: valuesOf(knobsIn(p, name, code, withSet(knobsOf(code), notes(p)[name]?.knobs, set))),
+    uses: (want) => fetchUses(p, want, jobOf(name)), signal, each: async (_, d) => { data = d; },
   });
-  if (!full) return null;
+  return data && { w, h, clear, data };
+}
+// The code as it is set now: what a picture was drawn from.
+export const setMark = (p, given) => { const name = checkName(p, given); const code = codeOf(p, name); return mark(code, setOf(p, name, code)); };
+
+// One picture of the middle of it, no larger than most: { w, h, data } with four bytes for every dot, or null for music. set: values that are only tried.
+export async function picture(dir, given, { set = {}, most = 640, signal } = {}) {
+  const r = await still(openProject(dir), given, { set, signal });
+  if (!r) return null;
+  const { data: full } = r;
   const by = Math.max(1, Math.ceil(Math.max(r.w, r.h) / most));
   const [w, h, from] = [Math.floor(r.w / by), Math.floor(r.h / by), r.clear ? overSquares(full, r.w) : full];
   const data = new Uint8Array(w * h * 4);

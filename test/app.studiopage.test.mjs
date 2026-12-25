@@ -3,9 +3,11 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { write } from '../src/drawing.mjs';
+import { openFilm, renderFilm } from '../src/film.mjs';
 import { addIdeas, changeStudio, readStudio } from '../src/studio.mjs';
 import { media, tempDir } from './helpers.mjs';
-import { pages, seen, skip } from './page.mjs';
+import { eventually, pages, seen, skip } from './page.mjs';
 
 const { copy, open } = pages('say.mp4', 'sessiz.mp4');
 const RUN = (...args) => `RUN ${JSON.stringify(args)}`;
@@ -207,4 +209,59 @@ describe('the studio', { concurrency: 3, skip }, () => {
     const over = await page.evaluate(() => ['#studio', '#line', '#middle', '#brain', '#ideas'].filter((q) => { const e = document.querySelector(q); const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }));
     assert.deepEqual(over, []);
   }, { size: { width: 900, height: 600 } }));
+});
+
+const PICTURE = (colour) => `export const film = { seconds: 1 };\nexport const knobs = { zemin: '${colour}', yazi: 'Şimdilik\\ntohum.' };\nexport function draw(x, t, k) { x.fillStyle = k.knobs.zemin; x.fillRect(0, 0, k.w, k.h); k.say(x, k.knobs.yazi); }`;
+const POST = { kind: 'post', title: 'Tohum', line: 'Küçük tohum, koca gölge', shapes: ['4:5'], scenes: [{ see: 'Ağacın gölgesi', say: 'Şimdilik tohum.' }, { see: 'Tarla' }] };
+const POST_PLAN = [['only gather', 'SAY Liste'], ['Now be the judge', `${RUN('idea', 'add', JSON.stringify(POST))}\nSAY Bir post buldum`],
+  ['^Draw this post', `${RUN('draw', 'gorsel1', PICTURE('#c83214'), '&&', 'draw', 'gorsel2', PICTURE('#1432c8').replace("export const knobs = { zemin: '#1432c8', yazi: 'Şimdilik\\ntohum.' };\n", '').replaceAll('k.knobs.zemin', "'#1432c8'").replace('k.say(x, k.knobs.yazi);', ''))}\nSAY Çizdim`], ['^Look at this post', 'SAY NOTHING']];
+describe('a post in the studio', { skip }, () => {
+  test('is asked for, made, and seen side by side', open('', async ({ page, dir, asked }) => {
+    await page.click('#views [data-view="studio"]');
+    await page.click('#thinkpost');
+    await page.until(() => document.querySelector('#ways').open);
+    await page.click('[data-way="closed"]');
+    await page.until(() => window.kurgu.state.studio?.ideas.length === 1 && !window.kurgu.state.studio.talk.busy);
+    await page.click('[data-idea="f1"]');
+    await has(page, '#ideas', 'Post, 2 görsel');
+    await has(page, '#concept', '2. görsel');
+    assert.doesNotMatch(await text(page, '#concept'), /undefined|saniye/);
+    assert.equal(await page.evaluate(() => document.querySelector('#effort')), null); // hours of work are for films
+    await page.click('#approve');
+    await has(page, '#run', 'Çiziyor');
+    await page.until(() => !window.kurgu.state.studio.run && window.kurgu.state.studio.ideas[0].state === 'done');
+    await page.until(() => { const all = [...document.querySelectorAll('.pictures img')]; return all.length === 2 && all.every((i) => i.naturalWidth === 1080 && i.naturalHeight === 1350); });
+    const buttons = () => page.evaluate(() => [...document.querySelectorAll('#concept button')].map((b) => b.innerText.trim()).filter(Boolean));
+    // One of them has knobs. Neither the timeline nor the calendar is offered.
+    assert.deepEqual(await buttons(), ['Klasörü aç', 'Kenara at', 'Düzenle', 'Değiştir']);
+    await shot(page, 'post');
+    await page.click('#openfolder');
+    await eventually(() => asked.at(-1)?.[0] === 'reveal');
+    assert.match(asked.at(-1)[1], /Tohum_02\.png$/);
+    await page.click('#outputs');
+    await has(page, '#films', 'Çıktılar');
+    assert.equal(await page.evaluate(() => window.kurgu.state.studio.films.length), 0); // no film to be shared
+  }, { files: [], options: planned(POST_PLAN) }));
+
+  test('is turned by hand, and gets a new file for it', open('add say 0-1', async ({ page, dir, post }) => {
+    await addIdeas(dir, JSON.stringify({ ...POST, scenes: POST.scenes.slice(0, 1) }));
+    const { dir: at } = await openFilm(dir, 'f1');
+    await write(at, 'gorsel1', PICTURE('#c83214'));
+    await renderFilm(at);
+    await changeStudio(dir, (s) => { s.ideas[0].state = 'done'; });
+    await post('studio', { root: dir, does: 'films' });
+    await page.click('#views [data-view="studio"]');
+    await page.until(() => document.querySelector('[data-idea="f1"]'));
+    await page.click('[data-idea="f1"]');
+    await press(page, '.pictures', 'Düzenle');
+    await page.until(() => document.querySelector('#drawer').open && document.querySelector('#drawer figure span').hidden && !document.querySelector('#drawer figure').classList.contains('busy'));
+    assert.equal(await page.evaluate(() => document.querySelector('#drawer .main').disabled), true);
+    assert.equal(await page.evaluate(() => document.querySelector('#drawer textarea').value), 'Şimdilik\ntohum.');
+    await shot(page, 'post-düzenle');
+    await page.evaluate(() => { const e = document.querySelector('#drawer [name=zemin]'); e.value = '#14c832'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.click('#drawer .main');
+    await page.until(() => !document.querySelector('#drawer').open);
+    await page.until(() => document.querySelector('.pictures img').src.includes('Tohum_01-2.png') && document.querySelector('.pictures img').naturalWidth === 1080);
+    assert.ok(existsSync(join(dir, 'Bitenler', 'Tohum', 'Tohum_01.png'))); // the one before stays
+  }));
 });

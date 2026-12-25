@@ -18,16 +18,17 @@ const RUN = (...args) => `RUN ${JSON.stringify(args)}`;
 const CUT = `${RUN('do', 'canvas 640x360; add say 0-4')}\nSAY Film hazır`;
 
 // plan: what Claude does when it reads what; see stand-in-claude.mjs.
-async function studio(work, { plan = [], free = false, idea = {}, patience, desk = (d) => d } = {}) {
+async function studio(work, { plan = [], free = false, idea = {}, more = [], patience, desk = (d) => d } = {}) {
   const [dir, home] = [tempDir(['say.mp4']), tempDir()];
   await ingestFile(dir, join(dir, 'say.mp4'));
   await addIdeas(dir, JSON.stringify({ title: 'Kum saati', line: 'Bir kum saati akar', seconds: 4, shapes: ['16:9'], scenes: [{ at: '0-4', see: 'sayaç', from: 'say 0-5' }], ...idea }));
+  if (more.length) await addIdeas(dir, JSON.stringify(more));
   const [log, script] = [join(home, 'log.jsonl'), join(home, 'plan.json')];
   const again = (p) => writeFileSync(script, JSON.stringify(p));
   again(plan);
   const server = await startServer({ page: home, post: () => {}, media: () => null, enter: () => () => {} });
   const guides = {};
-  for (const role of ['maker', 'critic']) { guides[role] = join(home, `${role}.md`); writeFileSync(guides[role], role); }
+  for (const role of ['maker', 'critic', 'postCritic']) { guides[role] = join(home, `${role}.md`); writeFileSync(guides[role], role); }
   const claude = { program: STAND_IN, tool: server.tool, model: () => 'opus', free: () => free, guides, env: { STAND_IN_LOG: log, STAND_IN_PLAN: script } };
   const told = [];
   const make = (signal = new AbortController().signal) => makeFilm(dir, 'f1', { claude, signal, patience, tell: (x) => { told.push(x); told.on?.(x); }, openDesk: async (at, more) => desk(await openDesk(at, { ...more, alone: true, claude: { ...claude, cwd: at, guide: guides.maker } })) });
@@ -211,4 +212,52 @@ test('free code and the plain way', async () => {
     assert.equal(/Node \d+/.test(sent()[0].text), free);
     assert.ok(existsSync(join(dir, STUDIO, idea().folder, 'kurgu.json')));
   }, { plan, free });
+});
+
+const FLAT = (colour) => `export const film = { seconds: 1 };\nexport const knobs = { renk: '${colour}' };\nexport function draw(x, t, k) { x.fillStyle = k.knobs.renk; x.fillRect(0, 0, k.w, k.h); }`;
+const POST = { kind: 'post', title: 'Tohum', seconds: undefined, shapes: ['1:1'], scenes: [{ see: 'gölge', say: 'Şimdilik tohum.' }, { see: 'ağaç' }] };
+describe('a post', { skip: !findBrowser() && 'no Edge or Chrome' }, () => {
+  test('is drawn, seen on a phone by somebody else, mended once and goes out as pictures', () => studio(async ({ dir, make, told, sent, started, idea }) => {
+    const files = await make();
+    assert.deepEqual(files.map((f) => f.name), ['Bitenler/Tohum/Tohum_01.png', 'Bitenler/Tohum/Tohum_02.png']);
+    assert.ok(files.every((f) => existsSync(join(dir, f.name))));
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'critic', 'render', 'done']);
+    const [first, critic, mend, again] = sent();
+    assert.match(first.text, /^Draw this post[\s\S]*1:1[\s\S]*2 pictures: gorsel1 to gorsel2[\s\S]*words on it: Şimdilik tohum\./);
+    assert.match(critic.text, /^Look at this post[\s\S]*in this order: 1, 2\. Each is as large as on a phone/);
+    assert.deepEqual([critic.pictures.length, first.pictures, again.pictures.length], [2, undefined, 2]);
+    assert.match(mend.text, /Nothing holds the thumb/);
+    const guides = started().map(({ argv }) => argv[argv.indexOf('--system-prompt-file') + 1]);
+    assert.match(guides[1], /postCritic\.md$/);
+    assert.deepEqual([idea().state, idea().said, idea().work], ['done', 'Büyüttüm', undefined]);
+  }, { idea: POST, plan: [['^Draw this post', `${RUN('draw', 'gorsel1', FLAT('#ff0000'))}\n${RUN('draw', 'gorsel2', FLAT('#0000ff'))}\nSAY Çizdim`], ['^Look at this post', 'SAY 1. Picture 1: Nothing holds the thumb'],
+    ['^Somebody who saw the post', `${RUN('draw', 'gorsel1', 'swap', '#ff0000', '#00ff00')}\nSAY Büyüttüm`], ['^The post was mended', 'SAY NOTHING']] }));
+
+  // What is mended last can spoil a picture as well, and with pictures a third look costs little.
+  test('that is mended a second time is looked at once more, and goes out whatever is found then', () => studio(async ({ make, told, sent }) => {
+    assert.equal((await make()).length, 2);
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'critic', 'mend', 'critic', 'mend', 'render', 'done']);
+    const mends = sent().map((n) => n.text).filter((t) => /^Somebody who saw the post/.test(t));
+    assert.deepEqual(mends.map((t) => /Nobody looks after you/.test(t)), [false, false, true]);
+    // Later looks name only what is broken, or there would be no end to it.
+    assert.deepEqual(sent().map((n) => n.text).filter((t) => /pictures stand above/.test(t)).map((t) => /at most three/.test(t)), [false, true, true]);
+  }, { idea: POST, plan: [['^Draw this post', `${RUN('draw', 'gorsel1', FLAT('#ff0000'))}\n${RUN('draw', 'gorsel2', FLAT('#0000ff'))}\nSAY Çizdim`], ['^Look at this post', 'SAY 1. Picture 1: too small'],
+    ['^Somebody who saw the post', 'SAY Düzelttim', true], ['^The post was mended', 'SAY 1. Picture 1: the word is covered', true]] }));
+
+  test('with a picture that is missing does not go out', () => studio(async ({ make, told, sent }) => {
+    assert.equal((await make()).length, 2);
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
+    assert.match(sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t)), /picture 2 of this post is not drawn yet/);
+  }, { idea: POST, plan: [['^Draw this post', `${RUN('draw', 'gorsel1', FLAT('#ff0000'))}\nSAY Çizdim`], ['^Look at this post', 'SAY NOTHING'],
+    ['^Somebody who saw the post', `${RUN('draw', 'gorsel2', FLAT('#0000ff'))}\nSAY Tamam`]] }));
+
+  test('gets another number of pictures when the user wishes it, and touches no concept but its own', () => studio(async ({ dir, make, told, idea, results }) => {
+    await changeStudio(dir, (s) => { Object.assign(s.ideas[0], { state: 'approved', wishes: ['Bir görsel yeter'] }); });
+    await make();
+    assert.deepEqual(steps(told), ['change', 'render', 'done']);
+    assert.match(results().map((r) => r.content.at(-1).text).join('\n'), /not open here/);
+    assert.deepEqual([idea().scenes.length, idea().asked, idea().files.map((x) => x.name)], [1, ['Bir görsel yeter'], ['Bitenler/Tohum/Tohum_01.png']]);
+    assert.deepEqual([idea().title, readStudio(dir).ideas[1].title], ['Tohum', 'Film']);
+  }, { idea: POST, more: [{ title: 'Film', line: 'x', seconds: 5 }], plan: [['^The user has seen the finished post',
+    [['idea', 'set', 'f1', '{"scenes":[{"see":"tek"}]}'], ['idea', 'set', 'f1', '{"title":"Benim"}'], ['idea', 'set', 'f2', '{"title":"Benim"}'], ['draw', 'gorsel1', FLAT('#ff0000')]].map((c) => RUN(...c)).join('\n') + '\nSAY Tek kaldı']] }));
 });

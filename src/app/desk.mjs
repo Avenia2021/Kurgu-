@@ -853,6 +853,8 @@ export async function openDesk(dir, { tell, claude: how, recycle, sounds, finish
       save();
       return files;
     },
+    // The pictures of a post as a phone shows them: { pictures, faults } (carousel.mjs).
+    pictures: (signal) => hands.ask('draw', 'phone', {}, { signal }),
     stopFinal() { hands.stop('final').then(() => hands.ask('strips', 'tidy')).catch(() => {}); },
     closeFinal() { if (!making()) set('final', null); },
     // A picture is put into the talk; it is sent with the message that names it.

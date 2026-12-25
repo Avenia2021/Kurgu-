@@ -11,8 +11,9 @@
 #drawer figure span { position: absolute; left: 8px; bottom: 8px; padding: 2px 9px; border-radius: 6px; background: #000b; font-size: 13px; }
 #drawer .knobs { display: flex; flex-direction: column; gap: 12px; align-self: start; }
 #drawer label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 14px; overflow-wrap: anywhere; }
-#drawer label > [type="range"], #drawer label > [type="text"] { grid-column: 1 / -1; width: 100%; min-width: 0; }
-#drawer [type="text"], #drawer [type="number"] { background: var(--bg); border: 1px solid #4a5159; border-radius: 6px; padding: 4px 8px; }
+#drawer label > [type="range"], #drawer label > [type="text"], #drawer textarea { grid-column: 1 / -1; width: 100%; min-width: 0; }
+#drawer [type="text"], #drawer textarea, #drawer [type="number"] { background: var(--bg); border: 1px solid #4a5159; border-radius: 6px; padding: 4px 8px; }
+#drawer textarea { resize: vertical; font: inherit; color: inherit; }
 #drawer [type="number"] { width: 84px; }
 #drawer [type="color"] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
 #drawer .foot { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

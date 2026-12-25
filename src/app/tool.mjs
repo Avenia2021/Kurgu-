@@ -7,6 +7,7 @@ import { inside } from '../inside.mjs';
 import { parseOps } from '../ops.mjs';
 import { DONE } from '../project.mjs';
 import { KINDS } from '../sounds.mjs';
+import { postOf } from '../studio.mjs';
 
 export const TOOL = {
   name: 'kurgu',
@@ -45,7 +46,9 @@ export function permit(args, dir, { knows = () => false, role = 'editor', alone 
   if (folder) fail('-C is not open here; commands run in the folder of the window');
   if (!OPEN[role].includes(name)) fail(`${name} is not open here (commands: ${OPEN[role].join(', ')})`);
   const writes = (name === 'know' && words.length > 0) || (name === 'idea' && ['add', 'set'].includes(words[0]));
-  if (writes && !['editor', 'ideas'].includes(role)) fail(`to write with ${name} is not open here, only to read: ${name === 'know' ? '["know"]' : '["idea", "f1"]'}`);
+  // A wish of the user may take another number of pictures; whoever draws a post brings its concept along, and only that one.
+  const isOwn = role === 'maker' && name === 'idea' && words[0] === 'set' && words[1] !== undefined && postOf(dir)?.id === words[1];
+  if (writes && !isOwn && !['editor', 'ideas'].includes(role)) fail(`to write with ${name} is not open here, only to read: ${name === 'know' ? '["know"]' : '["idea", "f1"]'}`);
   if (name === 'draw' && !draws) fail('the user wants no drawn scenes in the films of the studio; find another picture for the same thought');
   if (name === 'draw' && opts.f !== undefined) fail('-f is not open here; give the code itself: ["draw", "masal", "export const film = ..."]');
   if (name === 'idea' && opts.f !== undefined) fail('-f is not open here; give the idea itself as JSON');

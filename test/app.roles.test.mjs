@@ -66,6 +66,17 @@ test('each is told its work, and only the one with free code how to use it', () 
   assert.doesNotMatch(closed, /Bash|Nothing can be drawn/);
 });
 
+test('who draws a post and who sees it first have guides of their own', () => {
+  const [maker, critic, ideas] = [guideText('maker', { post: true, way: 'free' }), guideText('critic', { post: true }), guideText('ideas')];
+  assert.match(maker, /gorsel1, gorsel2/);
+  assert.match(maker, /template/);
+  assert.equal(maker.match(/```js/g).length, 1, 'one example, not two');
+  assert.doesNotMatch(maker, /timeline belongs|review` and mend|Bash/);
+  assert.match(critic, /Three seconds[\s\S]*every word be read[\s\S]*want to swipe[\s\S]*template[\s\S]*NOTHING/);
+  assert.match(ideas, /"kind":"post"/);
+  for (const g of [maker, critic]) assert.match(g, /ı ş ğ ü ö ç/);
+});
+
 const started = async (options) => {
   const home = tempDir();
   const log = join(home, 'log.jsonl');

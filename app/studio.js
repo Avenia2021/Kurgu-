@@ -1,16 +1,20 @@
 // The studio: ideas on the left, the concept or the finished films in the middle, the talk about them on the right, and what is
 // being made below.
-import { $, act, button, drawn, el, popup, post, redraw, toast } from './tools.js';
+import { $, act, address, button, drawn, el, popup, post, redraw, toast } from './tools.js';
 import { on, state } from './store.js';
 import { player } from './player.js';
 import { plain } from './chat.js';
 import { maker, signed, talker, whyOf } from './makers.js';
+import { openDrawer } from './drawer.js';
 import { drawFilms, playFilm } from './outputs.js';
 import { shareFilm } from './share.js';
 import { onTurn, turn, viewNow } from './view.js';
 
 const does = (what, more = {}) => act('studio', { root: state.house.root, does: what, ...more });
-const SHAPES = { '16:9': 'Yatay', '9:16': 'Dikey', '1:1': 'Kare' };
+const SHAPES = { '16:9': 'Yatay', '9:16': 'Dikey', '1:1': 'Kare', '4:5': 'Dikey 4:5' };
+// A post is one picture or several to swipe through; everything else is a film.
+const isPost = (i) => i?.kind === 'post';
+const sizeOf = (i, unit) => (isPost(i) ? [`Post`, i.scenes.length && `${i.scenes.length} görsel`].filter(Boolean).join(', ') : `${i.seconds} ${unit}`);
 const time = (ms) => new Date(ms).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' });
 const day = (at) => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? time(d) : d.toLocaleString('tr', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); };
 let chosen = null; // the id of an idea, or 'films'
@@ -44,23 +48,24 @@ const ideaOf = (id) => state.studio?.ideas.find((i) => i.id === id);
 const isMade = (i) => state.studio.run?.id === i.id;
 const GROUPS = [
   ['Yapılıyor', (i) => i.state === 'making'], ['Sırada', (i) => i.state === 'approved'], ['Fikirler', (i) => i.state === 'new'],
-  ['Yapılamadı', (i) => i.state === 'failed'], ['Yapılan filmler', (i) => i.state === 'done'], ['Kenara atılanlar', (i) => i.state === 'dropped'],
+  ['Yapılamadı', (i) => i.state === 'failed'], ['Yapılan filmler', (i) => i.state === 'done' && !isPost(i)], ['Yapılan postlar', (i) => i.state === 'done' && isPost(i)], ['Kenara atılanlar', (i) => i.state === 'dropped'],
 ];
 let away = false; // whether those that were dropped are shown
 function list() {
   const { ideas, order, known, talk, films } = state.studio;
   const at = (i) => order.indexOf(i.id);
   const row = (i) => el('li', {}, el('button', { type: 'button', class: chosen === i.id ? 'on' : '', 'data-idea': i.id, onclick: () => choose(i.id) },
-    el('b', {}, i.title), el('small', {}, [i.style, `${i.seconds} sn`, i.by === 'loop' && 'döngüden'].filter(Boolean).join(' · '))));
-  redraw('#ideas', [ideas.map(({ id, title, style, seconds, state: s, by }) => [id, title, style, seconds, s, by]), order, known, chosen, away, talk.busy, films?.length], () => [
+    el('b', {}, i.title), el('small', {}, [i.style, sizeOf(i, 'sn'), i.by === 'loop' && 'döngüden'].filter(Boolean).join(' · '))));
+  redraw('#ideas', [ideas.map((i) => [i.id, i.title, i.style, sizeOf(i, 'sn'), i.state, i.by]), order, known, chosen, away, talk.busy, films?.length], () => [
     el('button', { type: 'button', id: 'outputs', class: chosen === 'films' ? 'on' : '', onclick: () => choose('films') }, 'Çıktılar', films ? el('small', {}, String(films.length)) : null),
     el('div', { class: 'known' },
       el('p', {}, !known.files ? 'Bu klasörde daha video yok. Önce “Çizelge” ekranından dosyalarını ekle.' : known.fresh.length ? `${known.files} çekimin ${known.noted} tanesini tanıyorum.` : `${known.files} çekimin hepsini tanıyorum.`),
-      button(known.fresh.length ? 'Çekimleri tanı, fikir üret' : 'Yeni fikir üret', () => withWay(() => does('think')), { id: 'think', class: ideas.length ? '' : 'main', disabled: !known.files || talk.busy })),
+      button(known.fresh.length ? 'Çekimleri tanı, fikir üret' : 'Yeni fikir üret', () => withWay(() => does('think')), { id: 'think', class: ideas.length ? '' : 'main', disabled: !known.files || talk.busy }),
+      button('Post fikri üret', () => withWay(() => does('think', { kind: 'post' })), { id: 'thinkpost', disabled: talk.busy, title: 'Tek görsel ya da kaydırmalı post: görselleri kendisi çizer. Çekim gerekmez' })),
     ...GROUPS.flatMap(([name, is], k) => {
       const mine = ideas.filter(is).sort((a, b) => (k < 2 ? at(a) - at(b) : b.at.localeCompare(a.at) || 0));
       if (!mine.length) return [];
-      if (k === 5) return [el('h3', {}, button(`${name} (${mine.length})`, () => { away = !away; draw(); }, { class: 'plain', 'aria-expanded': String(away) })), away && el('ul', {}, mine.map(row))];
+      if (k === GROUPS.length - 1) return [el('h3', {}, button(`${name} (${mine.length})`, () => { away = !away; draw(); }, { class: 'plain', 'aria-expanded': String(away) })), away && el('ul', {}, mine.map(row))];
       return [el('h3', {}, name), el('ul', {}, mine.map(row))];
     }),
   ]);
@@ -69,21 +74,37 @@ function list() {
 // ---- the concept
 
 const STEPS = [['make', 'Kurguluyor'], ['change', 'İstediğini değiştiriyor'], ['critic', 'Başka bir göz ilk kez izliyor'], ['mend', 'Bulduğu kusurları düzeltiyor'], ['raise', 'Daha iyisini deniyor'], ['weigh', 'İki hali karşılaştırıyor'], ['render', 'Dosyaları hazırlıyor']];
+// The same steps of a post, in its own words.
+const POST_STEPS = [['make', 'Çiziyor'], ['change', 'İstediğini değiştiriyor'], ['critic', 'Başka bir göz telefonda ilk kez görüyor'], ['mend', 'Bulduğu kusurları düzeltiyor'], ['render', 'Görselleri hazırlıyor']];
 const STEP = { think: 'Yeni fikir arıyor', done: 'Bitti', ...Object.fromEntries(STEPS) };
 const wishes = new Map(); // where something is written about a film; it stays the same, so nothing that happens around it gets in the way
 const nameOf = (file) => file.name.split('/').at(-1);
 const nameIn = (file) => file.name.replace(/^[^/]+\//, ''); // below Bitenler
-function wishBox({ id }) {
+function wishBox({ id, ...i }) {
+  const of = isPost(i) ? ['Bu postta', 'Mesela: yazı büyüsün, ikinci görsel daha koyu olsun'] : ['Bu filmde', 'Mesela: müzik biraz kısılsın, sonu daha uzun kalsın'];
   const key = `${root}|${id}`;
   if (!wishes.has(key)) {
-    const box = el('textarea', { rows: 2, placeholder: 'Mesela: müzik biraz kısılsın, sonu daha uzun kalsın', 'aria-label': 'Bu filmde ne değişsin?' });
+    const box = el('textarea', { rows: 2, placeholder: of[1], 'aria-label': `${of[0]} ne değişsin?` });
     wishes.set(key, el('form', { id: 'wish', onsubmit: async (e) => { e.preventDefault(); const text = box.value.trim(); if (!text) { box.focus(); return; } box.value = ''; await does('wish', { id, text }); } },
-      el('h3', {}, 'Bu filmde ne değişsin?'), box, el('button', { class: 'main' }, 'Değiştir')));
+      el('h3', {}, `${of[0]} ne değişsin?`), box, el('button', { class: 'main' }, 'Değiştir')));
   }
   return wishes.get(key);
 }
 const filesOf = (i) => (i.files ?? []).map((f) => el('div', { class: 'file' }, el('span', {}, nameOf(f), el('small', {}, ` ${SHAPES[f.shape]}, ${Math.round(f.seconds)} sn`)),
   button('İzle', () => playFilm(nameIn(f))), button('Klasörde göster', () => act('showFilm', { root: state.house.root, name: nameIn(f) }))));
+
+// The pictures of a post side by side, each as it is now: the last file of every number.
+function picturesOf(i) {
+  const last = i.scenes.map((_, n) => (i.files ?? []).findLast((f) => f.n === n + 1)).filter(Boolean);
+  if (!last.length) return null;
+  const root = state.house.root;
+  return el('ul', { class: 'pictures' }, last.map((f) => el('li', {},
+    el('button', { type: 'button', title: 'Büyük aç', onclick: () => act('showPicture', { root, name: f.name, large: true }) },
+      el('img', { src: address('picture', { name: f.name, mark: f.cut }), alt: i.scenes[f.n - 1].see, loading: 'lazy' })),
+    el('div', { class: 'row' }, el('span', { class: 'soft' }, `${f.n}.`),
+      f.knobs && button('Düzenle', () => openDrawer({ id: f.drawing, name: last.length > 1 ? `${f.n}. görsel` : 'Görsel', kind: 'image' }, i.id), { title: 'Yazısını, renklerini, boyunu değiştir', disabled: isMade(i) })))));
+}
+const openFolder = (i) => button('Klasörü aç', () => act('showPicture', { root: state.house.root, name: i.files.at(-1).name }), { id: 'openfolder' });
 
 // For how long a film is made better, in minutes.
 const EFFORTS = [[0, 'Bir kez yap'], [60, '1 saat uğraş'], [180, '3 saat uğraş'], [480, 'Sabaha kadar uğraş']];
@@ -101,17 +122,19 @@ const chosenEffort = () => Number($('#effort')?.value ?? 0);
 function answerFor(i) {
   const place = state.studio.order.indexOf(i.id);
   const go = () => { const effort = chosenEffort(); withWay(() => does('approve', { id: i.id, effort })); };
-  if (i.state === 'new') return [button('Onayla ve yap', go, { id: 'approve', class: 'main', disabled: !i.scenes.length }), effortBox(i), button('Kenara at', () => does('drop', { id: i.id }))];
-  if (i.state === 'approved') return [el('span', { class: 'soft' }, state.studio.run ? `Sırada, ${place + 1}. film` : 'Sırada bekliyor'), !state.studio.run && button('Başlat', () => withWay(() => does('start')), { class: 'main' }), button('Sıradan çıkar', () => does('hold', { id: i.id }))];
+  if (i.state === 'new') return [button('Onayla ve yap', go, { id: 'approve', class: 'main', disabled: !i.scenes.length }), !isPost(i) && effortBox(i), button('Kenara at', () => does('drop', { id: i.id }))];
+  if (i.state === 'approved') return [el('span', { class: 'soft' }, state.studio.run ? `Sırada, ${place + 1}. ${isPost(i) ? 'iş' : 'film'}` : 'Sırada bekliyor'), !state.studio.run && button('Başlat', () => withWay(() => does('start')), { class: 'main' }), button('Sıradan çıkar', () => does('hold', { id: i.id }))];
   if (i.state === 'making' && !isMade(i)) return [el('span', { class: 'soft' }, 'Yarım kaldı.'), !state.studio.run && button('Sürdür', () => withWay(() => does('start')), { class: 'main' }), button('Kenara at', () => does('drop', { id: i.id }))];
   if (i.state === 'making' && i.effort) return [i.turns?.enough ? el('span', { class: 'soft' }, 'Bu turdan sonra bitiyor.') : button('Bu yeter, bitir', () => does('enough', { id: i.id }), { id: 'enough' })];
-  if (i.state === 'failed') return [button('Yeniden dene', go, { class: 'main' }), effortBox(i), button('Kenara at', () => does('drop', { id: i.id }))];
+  if (i.state === 'failed') return [button('Yeniden dene', go, { class: 'main' }), !isPost(i) && effortBox(i), button('Kenara at', () => does('drop', { id: i.id }))];
+  // A post has no timeline, and the calendar does not know it yet.
+  if (i.state === 'done' && isPost(i)) return [i.files?.length && openFolder(i), button('Kenara at', () => does('drop', { id: i.id }))];
   if (i.state === 'done') return [button('Çizelgede aç', () => (state.house.film?.id === i.id ? turn('edit') : act('openFilm', { root: state.house.root, id: i.id })), { id: 'openfilm' }), i.files?.length && button('Paylaş', () => shareFilm(nameIn(i.files[0])), { id: 'sharethis' }), button('Kenara at', () => does('drop', { id: i.id }))];
   if (i.state === 'dropped') return [button('Geri getir', () => does('bringBack', { id: i.id }))];
   return [];
 }
 const lasts = (min) => (min >= 60 ? `${Math.floor(min / 60)} saat${min % 60 ? ` ${min % 60} dakika` : ''}` : `${min} dakika`);
-const now = (i) => isMade(i) && el('ol', { class: 'steps' }, STEPS.filter(([k]) => (i.wishes?.length ? ['change', 'render'] : ['make', 'critic', 'mend', ...(i.effort ? ['raise', 'weigh'] : []), 'render']).includes(k)).map(([k, name], n, all) => {
+const now = (i) => isMade(i) && el('ol', { class: 'steps' }, (isPost(i) ? POST_STEPS : STEPS).filter(([k]) => (i.wishes?.length ? ['change', 'render'] : ['make', 'critic', 'mend', ...(i.effort ? ['raise', 'weigh'] : []), 'render']).includes(k)).map(([k, name], n, all) => {
   const at = all.findIndex(([x]) => x === state.studio.run.step);
   return el('li', { class: n < at ? 'past' : n === at ? 'now' : '' }, name);
 }));
@@ -119,19 +142,20 @@ function concept(i) {
   const { run, order } = state.studio;
   redraw('#concept', [i, order.indexOf(i.id), !!run, run?.id === i.id && run.step], () => [
     el('header', {}, el('h1', {}, i.title), el('p', {}, i.line),
-      el('p', { class: 'soft' }, [i.style, `${i.seconds} saniye`, i.shapes.map((s) => SHAPES[s]).join(' ve ')].filter(Boolean).join(' · ')),
+      el('p', { class: 'soft' }, [i.style, sizeOf(i, 'saniye'), i.shapes.map((s) => SHAPES[s]).join(' ve ')].filter(Boolean).join(' · ')),
       el('div', { class: 'row' }, answerFor(i))),
     now(i),
     isMade(i) && i.turns && el('p', { class: 'soft' }, `${i.turns.round}. tur, ${i.turns.kept} kez daha iyisi çıktı, ${lasts(Math.max(0, i.effort - i.turns.spent))} kaldı.`),
     i.tour && i.state === 'done' ? el('p', { class: 'soft' }, i.tour.kept ? `${i.tour.rounds} kez yeniden denendi, ${i.tour.kept} kez daha iyisi çıktı.` : `${i.tour.rounds} kez yeniden denendi, ilk hali daha iyi kaldı.`) : null,
     i.note && el('p', { class: 'bad' }, i.note),
     i.wishes?.length ? el('p', { class: 'soft' }, `Değişecek: ${i.wishes.join(' · ')}`) : null,
+    isPost(i) && picturesOf(i),
     i.said && i.state === 'done' ? el('p', { class: 'said' }, plain(i.said)) : null,
-    ...filesOf(i),
+    ...(isPost(i) ? [] : filesOf(i)),
     i.state === 'done' && wishBox(i),
-    i.state === 'done' && i.files?.length ? el('div', { class: 'row' }, effortBox(i, 1), button('Daha iyisini ara', () => { const effort = chosenEffort(); withWay(() => does('more', { id: i.id, effort })); }, { id: 'more' })) : null,
-    i.scenes.length ? el('ol', { class: 'scenes' }, i.scenes.map((x) => el('li', {}, el('b', {}, x.at ? `${x.at} sn` : ''), el('div', {}, el('p', {}, x.see),
-      x.say && el('p', { class: 'says' }, `“${x.say}”`), (x.sound || x.from) && el('small', {}, [x.sound && `Ses: ${x.sound}`, x.from && `Kaynak: ${x.from}`].filter(Boolean).join(' · ')))))) : el('p', { class: 'soft' }, 'Sahneleri daha yazılmadı. Sağdan fikirciyle konuşup çıkarabilirsin.'),
+    i.state === 'done' && i.files?.length && !isPost(i) ? el('div', { class: 'row' }, effortBox(i, 1), button('Daha iyisini ara', () => { const effort = chosenEffort(); withWay(() => does('more', { id: i.id, effort })); }, { id: 'more' })) : null,
+    i.scenes.length ? el('ol', { class: 'scenes' }, i.scenes.map((x, n) => el('li', {}, el('b', {}, isPost(i) ? `${n + 1}. görsel` : x.at ? `${x.at} sn` : ''), el('div', {}, el('p', {}, x.see),
+      x.say && el('p', { class: 'says' }, `“${x.say}”`), (x.sound || x.from) && el('small', {}, [x.sound && `Ses: ${x.sound}`, x.from && `Kaynak: ${x.from}`].filter(Boolean).join(' · ')))))) : el('p', { class: 'soft' }, isPost(i) ? 'Görselleri daha yazılmadı. Sağdan fikirciyle konuşup çıkarabilirsin.' : 'Sahneleri daha yazılmadı. Sağdan fikirciyle konuşup çıkarabilirsin.'),
   ]);
 }
 
@@ -188,7 +212,7 @@ function bar() {
       const half = ideas.some((i) => i.state === 'making');
       return [el('p', { class: note ? '' : 'soft' }, note ? [el('span', { class: 'soft' }, `${day(note.at)}: `), note.text] : (order.length ? (half ? 'Yarım kalan film var.' : `${order.length} film sırada bekliyor.`) : 'Şu an film yapılmıyor.')), note?.kind === 'login' && button('Girişi yenile', () => act('login'), { class: 'main' }), order.length > 0 && button(half ? 'Sürdür' : 'Başlat', () => withWay(() => does('start')), { id: 'goon', class: note?.kind === 'login' ? '' : 'main' })];
     }
-    const doing = run.wait ? waits(run.wait) : [STEP[run.step] ?? 'Hazırlanıyor', run.doing].filter(Boolean).join(': ');
+    const doing = run.wait ? waits(run.wait) : [(isPost(ideaOf(run.id)) && Object.fromEntries(POST_STEPS)[run.step]) || (STEP[run.step] ?? 'Hazırlanıyor'), run.doing].filter(Boolean).join(': ');
     return [el('p', { class: run.wait ? '' : 'doing' }, el('b', {}, run.title ?? 'Stüdyo'), ` ${doing}`, el('span', { class: 'soft' }, ` ${long(Date.now() - run.since)}`)),
       draws && el('progress', { max: 1 }), ends,
       loop && !loop.ending && button('Döngüyü bitir', () => { does('endLoop'); toast('Eldeki film tamamlanınca duracak.'); }, { title: 'Eldeki film tamamlanır, yenisine başlanmaz' }),
@@ -214,7 +238,7 @@ $('#looping').onsubmit = (e) => {
 // ---- the talk
 
 const [talk, words] = [$('#ideatalk'), $('#ideawords')];
-const EXAMPLES = ['Genç çiftçilere hitap eden komik bir şey düşün', 'Bunu daha kısa yap, sonunu değiştir', 'Hiç konuşma olmasın, yalnız sesler', '/döngü 3 film hepsi kısa ve komik olsun'];
+const EXAMPLES = ['Genç çiftçilere hitap eden komik bir şey düşün', 'Bunu daha kısa yap, sonunu değiştir', 'Bununla ilgili üç görsellik bir post düşün', 'Hiç konuşma olmasın, yalnız sesler', '/döngü 3 film hepsi kısa ve komik olsun'];
 function bubble(x, n, all) {
   const about = x.about && ideaOf(x.about);
   const tag = about && el('div', { class: 'of' }, button(about.title, () => choose(about.id)));

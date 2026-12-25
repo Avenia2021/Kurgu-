@@ -452,7 +452,7 @@ clear
   Look at those once and write down what is in them, `kurgu know cekim "..."`; the next one needs not look again.
   Then store ideas, `kurgu idea add -f fikirler.json`, talk about them with the user, and give each film that they
   choose a project of its own: `kurgu film f2` writes the folder, work there with `kurgu -C "<folder>" ...`. The timeline
-  of the user stays as it is. On Windows the window does all this by itself, also overnight: `kurgu app .`, "Stüdyo".
+  of the user stays as it is. A post (one picture, or up to 10 to swipe through) is an idea with `"kind":"post"`, see `kurgu help idea`. On Windows the window does all this by itself, also overnight: `kurgu app .`, "Stüdyo".
 
 ## Rules
 

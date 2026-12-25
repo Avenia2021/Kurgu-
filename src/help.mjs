@@ -819,6 +819,11 @@ Ideas for films out of what was filmed. Without words it lists them, with an id 
     "scenes":[{"at":"0-6","see":"a bill that grows","from":"drawn"},{"at":"6-20","see":"take-off","from":"ucus 3-9","say":"...","sound":"..."}]}'
 add takes a list of ideas, too. set changes only the fields that are given; scenes are given as a whole. shapes are 16:9, 9:16
 and 1:1, the first one is the main one. from names a recording and its seconds, or says "drawn".
+A post is an idea, too: one picture or up to 10 to swipe through, all of them drawn. It has one shape (1:1, 4:5 or 9:16), no seconds, and
+its scenes are the pictures:
+  kurgu idea add '{"kind":"post","title":"Tohum","line":"one sentence","shapes":["4:5"],"scenes":[{"see":"a seed with the shadow of a tree","say":"Şimdilik tohum."}]}'
+Then kurgu film <idea>, and in its folder one drawing for every picture, gorsel1, gorsel2, ... (kurgu help draw), and render --final: the middle
+of each becomes a PNG, 1080 wide, in Bitenler.
 -f <file>  reads the JSON from a file, which spares the quotes of the shell
 Which ideas are made, the user decides in the window (kurgu app, "Stüdyo").`,
 

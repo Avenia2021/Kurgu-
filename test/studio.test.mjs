@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { UserError } from '../src/errors.mjs';
 import { ingestFile } from '../src/ingest.mjs';
 import { runHere } from '../src/cli.mjs';
-import { addIdeas, changeStudio, formatIdea, formatIdeas, formatNotes, know, readStudio, rootOf, setIdea, STUDIO, unknown } from '../src/studio.mjs';
+import { addIdeas, changeStudio, formatIdea, formatIdeas, formatNotes, isPost, know, postOf, readStudio, rootOf, setIdea, STUDIO, unknown } from '../src/studio.mjs';
 import { openProject } from '../src/project.mjs';
 import { tempDir } from './helpers.mjs';
 
@@ -100,6 +100,35 @@ describe('ideas', () => {
     writeFileSync(join(dir, STUDIO, 'studyo.json'), '{ yarım');
     await refused(() => addIdeas(dir, JSON.stringify(IDEA)), /studyo\.json cannot be read/);
     assert.equal(readFileSync(join(dir, STUDIO, 'studyo.json'), 'utf8'), '{ yarım');
+  });
+});
+
+describe('posts', () => {
+  const POST = { kind: 'post', title: 'Tohum', line: 'Küçük bir tohumun koca gölgesi', shapes: ['4:5'], scenes: [{ see: 'Ağaç gölgesi', say: 'Şimdilik tohum.' }, { see: 'Fotoğraf', from: 'foto' }] };
+  test('are ideas of another kind: one shape, and pictures in place of scenes', async () => {
+    const dir = await folder();
+    const { lines } = await addIdeas(dir, JSON.stringify([POST, IDEA, { kind: 'post', title: 'Tek', line: 'x' }]));
+    assert.match(lines[0], /^f1 {2}new {2}Tohum {2}post, 2 pictures {2}4:5/);
+    const { ideas } = readStudio(dir);
+    assert.deepEqual(ideas.map((i) => [isPost(i), i.seconds, i.shapes.length]), [[true, undefined, 1], [false, 30, 2], [true, undefined, 1]]);
+    assert.equal('kind' in ideas[1], false); // a film is written as it always was
+    assert.match(formatIdea(dir, 'f1').join('\n'), /picture 1 {2}Ağaç gölgesi {2}words on it: Şimdilik tohum\.\npicture 2 {2}Fotoğraf {2}\[foto\] {2}no words on it/);
+    await setIdea(dir, 'f1', JSON.stringify({ shapes: '9:16', scenes: [{ see: 'Tek ağaç' }] }));
+    assert.deepEqual([readStudio(dir).ideas[0].shapes, readStudio(dir).ideas[0].scenes.length], [['9:16'], 1]);
+  });
+  test('what is wrong with one is said with its own form', async () => {
+    const dir = await folder();
+    for (const [more, why] of [[{ shapes: ['16:9'] }, /one of 1:1, 4:5, 9:16.*a post is written like .*"kind":"post"/], [{ shapes: ['1:1', '4:5'] }, /one of/], [{ seconds: 5 }, /a post has no "seconds"/],
+      [{ scenes: [{ at: '0-3', see: 'x' }] }, /picture 1 has no "at"/], [{ scenes: Array(11).fill({ see: 'x' }) }, /at most 10 pictures/], [{ kind: 'afiş' }, /film or post/], [{ scenes: [{ see: 'x', from: 'yok 2' }] }, /"yok"/]]) await refused(() => addIdeas(dir, JSON.stringify({ ...POST, ...more })), why);
+    await refused(() => addIdeas(dir, JSON.stringify({ ...IDEA, shapes: ['4:5'] })), /shapes/);
+    await addIdeas(dir, JSON.stringify(POST));
+    await refused(() => setIdea(dir, 'f1', '{"kind":"film"}'), /stays what it is/);
+  });
+  test('the project of one is known by its folder, and only that', async () => {
+    const dir = await folder();
+    await addIdeas(dir, JSON.stringify([POST, IDEA]));
+    await changeStudio(dir, (s) => { s.ideas[0].folder = 'f1-tohum'; s.ideas[1].folder = 'f2-mazot'; });
+    assert.deepEqual([postOf(join(dir, STUDIO, 'f1-tohum'))?.id, postOf(join(dir, STUDIO, 'f2-mazot')), postOf(dir)], ['f1', null, null]);
   });
 });
 

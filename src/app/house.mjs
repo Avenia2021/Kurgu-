@@ -11,7 +11,7 @@ import { byOf, MODELS, NAMES, namesOf } from '../names.mjs';
 import { findAgy } from '../neon.mjs';
 import { writeAtomic } from '../project.mjs';
 import { choose as keepChoice, chosenIn as choiceIn, letUse, mayUse, setWay, wayOf, WAYS } from '../consent.mjs';
-import { readStudio, rootOf, STUDIO } from '../studio.mjs';
+import { postOf, readStudio, rootOf, STUDIO } from '../studio.mjs';
 import { findClaude, guideText } from './claude.mjs';
 import { findCodex } from './codex.mjs';
 import { openCalendar } from './calendar.mjs';
@@ -44,7 +44,8 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   mkdirSync(join(own, 'claude'), { recursive: true });
   const written = (name, text) => { const file = join(own, 'claude', name); writeFileSync(file, text); return file; };
   const [guide, freeGuide] = [written('guide.md', guideText()), written('guide-free.md', guideText('editor', { way: 'free' }))];
-  const guides = { ideas: written('ideas.md', guideText('ideas')), critic: written('critic.md', guideText('critic')), words: written('words.md', guideText('words')) };
+  const guides = { ideas: written('ideas.md', guideText('ideas')), critic: written('critic.md', guideText('critic')), postCritic: written('critic-post.md', guideText('critic', { post: true })), words: written('words.md', guideText('words')) };
+  const postMaker = written('maker-post.md', guideText('maker', { post: true }));
   const makers = Object.fromEntries(WAYS.map((way) => [way, written(`maker-${way}.md`, guideText('maker', { way }))]));
   // Choices that cannot be kept are no reason to stop.
   const save = () => { try { writeAtomic(file, JSON.stringify(settings, null, 1)); } catch (e) { console.error(`the settings were not kept: ${e.message}`); } };
@@ -109,7 +110,8 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   const programs = () => claude?.programs ?? { gpt: findGpt, gemini: () => findAgy() };
   const how = () => ({ ...claude, program: program(), programs: programs(), tool: server.tool });
   // The Claude of a film works in the folder of the film, whoever opened it: that is where its programs lie.
-  const forFilm = (dir, way, model, deep = false) => ({ ...how(), deep, brisk: deep, cwd: dir, model, free: () => way() === 'free', draws: () => way() !== 'plain', get guide() { return makers[way() ?? 'closed']; } });
+  // A post is only drawn: that needs no free code.
+  const forFilm = (dir, way, model, deep = false) => { const post = postOf(dir) !== null; return { ...how(), deep, brisk: deep, cwd: dir, model, free: () => !post && way() === 'free', draws: () => way() !== 'plain', get guide() { return post ? postMaker : makers[way() ?? 'closed']; } }; };
   const wayIn = (root) => () => wayOf((...x) => join(root, '.kurgu', ...x));
   // The one the user talks with beside the timeline. What it writes with free code lies in a folder of its own.
   function forTalk(dir) {
@@ -282,9 +284,11 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     studioModel: (body) => choose('studioModel', body),
     openFilm({ root, id }) {
       const i = inStudio(root).parts.ideas.find((x) => x.id === id);
-      if (!i?.folder) fail('this film is not done yet');
+      if (!i?.folder || i.kind === 'post') fail('this film is not done yet');
       return want(join(studio.root, STUDIO, i.folder));
     },
+    // A picture of a post: in its folder, or as large as it is.
+    showPicture({ root, name, large }) { const file = inStudio(root).pictureFile(String(name)); return large ? windows.play(file) : windows.reveal(file); },
     playFilm: ({ root, name }) => windows.play(inStudio(root).filmFile(name)),
     showFilm: ({ root, name }) => windows.reveal(inStudio(root).filmFile(name)),
     open: ({ dir, sure }) => (sure ? open(String(dir)) : want(String(dir))),
@@ -312,11 +316,11 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     playMade: ({ dir, name }) => windows.play(meant(dir).madeFile(name)),
     showMade: ({ dir, name }) => windows.reveal(meant(dir).madeFile(name)),
     still: (body) => desk?.still(body) ?? null,
-    // The knobs of a drawing, a picture with others, and the making of it.
-    knobs: ({ dir, id }) => meant(dir).knobs({ id }),
-    trial: ({ dir, ...what }) => meant(dir).trial(what),
-    redraw: ({ dir, ...what }) => meant(dir).redraw(what),
-    stopRedraw: ({ dir }) => meant(dir).stopRedraw(),
+    // The knobs of a drawing, a picture with others, and the making of it. post: of which post of the studio in dir, else it is the open project.
+    knobs: ({ dir, post: of, id }) => (of ? inStudio(dir).workshop.knobs(of, { id: String(id) }) : meant(dir).knobs({ id })),
+    trial: ({ dir, post: of, ...what }) => (of ? inStudio(dir).workshop.trial(of, what) : meant(dir).trial(what)),
+    redraw: ({ dir, post: of, ...what }) => (of ? inStudio(dir).workshop.redraw(of, what) : meant(dir).redraw(what)),
+    stopRedraw: ({ dir, post: of }) => (of ? inStudio(dir).workshop.stopRedraw() : meant(dir).stopRedraw()),
     savePhoto: (body) => here().savePhoto(body),
     showPhoto: ({ name }) => windows.reveal(here().savedPhoto(name)),
     say: (body) => here().say(body),
@@ -340,7 +344,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   const server = await startServer({
     page: PAGE,
     post: (name, body) => (Object.hasOwn(post, name) ? post[name](body) : fail(`no such thing: ${name}`)),
-    media: (path, v) => (/^(made|poster)\//.test(path) ? studio : desk)?.media(path, v) ?? null,
+    media: (path, v) => (/^(made|poster|picture)\//.test(path) ? studio : desk)?.media(path, v) ?? null,
     enter(send, end) {
       // One window at a time: the newest one stays.
       for (const s of sends) { s.send({ part: 'bye' }); s.end(); }

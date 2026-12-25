@@ -7,7 +7,7 @@ import { show } from './files.js';
 
 const box = el('dialog', { id: 'drawer', 'aria-labelledby': 'drawername' });
 document.body.append(box);
-let it = null; // { source, dir, knobs, values, scenes, isOld } of the drawing that is shown
+let it = null; // { source, dir, of, knobs, values, scenes, isOld } of the drawing that is shown; of: the post of the studio it is a picture of
 let [asked, waits] = [0, null];
 
 const title = (name) => { const t = name.replaceAll('_', ' '); return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1); };
@@ -21,6 +21,8 @@ function field(k) {
   const turn = (v) => { it.values[k.name] = v; buttons(); clearTimeout(waits); waits = setTimeout(look, 250); };
   if (k.kind === 'colour') return el('label', {}, title(k.name), el('input', { type: 'color', name: k.name, value: now, oninput: (e) => turn(e.target.value) }));
   if (k.kind === 'switch') return el('label', {}, title(k.name), el('input', { type: 'checkbox', name: k.name, checked: now, onchange: (e) => turn(e.target.checked) }));
+  // A field of one line would swallow where the lines end.
+  if (k.kind === 'text' && /\n/.test(k.value + now)) return el('label', {}, title(k.name), el('textarea', { name: k.name, rows: 3, maxlength: 200, oninput: (e) => turn(e.target.value) }, now));
   if (k.kind === 'text') return el('label', {}, title(k.name), el('input', { type: 'text', name: k.name, maxlength: 200, value: now, oninput: (e) => turn(e.target.value) }));
   const [min, max] = reach(k);
   const slider = el('input', { type: 'range', name: k.name, min, max, step: 'any', value: now, oninput: () => { const v = Number(Number(slider.value).toPrecision(3)); exact.value = v; turn(v); } });
@@ -37,7 +39,7 @@ async function look() {
   $('span', figure).hidden = false;
   $('span', figure).textContent = 'Çiziliyor…';
   try {
-    const p = await picture('trial', { dir: it.dir, id: it.source.id, knobs: values() });
+    const p = await picture('trial', { dir: it.dir, post: it.of, id: it.source.id, knobs: values() });
     if (mine !== asked || !p) return;
     const canvas = $('canvas', figure);
     [canvas.width, canvas.height] = [p.w, p.h];
@@ -49,11 +51,11 @@ async function look() {
 function buttons() {
   const foot = $('.foot', box);
   if (!foot || !it) return;
-  const { redraw } = state;
+  const redraw = it.of ? state.studio?.redraw : state.redraw;
   if (redraw) {
     const bar = $('progress', foot);
     if (bar) { bar.value = redraw.share; return; }
-    foot.replaceChildren(el('progress', { max: 1, value: redraw.share, 'aria-label': 'Yenileniyor' }), button('Durdur', () => act('stopRedraw', { dir: it.dir })), button('Kapat', () => box.close(), { title: 'Çizim arkada yenilenmeye devam eder' }));
+    foot.replaceChildren(el('progress', { max: 1, value: redraw.share, 'aria-label': 'Yenileniyor' }), button('Durdur', () => act('stopRedraw', { dir: it.dir, post: it.of })), button('Kapat', () => box.close(), { title: 'Çizim arkada yenilenmeye devam eder' }));
     return;
   }
   const make = button('Uygula', apply, { class: 'main', disabled: !isChanged() });
@@ -63,17 +65,17 @@ function buttons() {
   if (old.length === 3 && !$('progress', foot)) { old[0].disabled = make.disabled; old[1].disabled = back.disabled; } else foot.replaceChildren(make, back, button('Vazgeç', () => box.close()));
 }
 async function apply() {
-  const { source, dir } = it;
+  const { source, dir, of } = it;
   asked++; // the picture that is on its way is not waited for
   clearTimeout(waits);
   try {
-    const { made } = await post('redraw', { dir, id: source.id, knobs: values() });
-    toast(made.length > 1 ? `${source.name} ve onu kullanan ${made.length - 1} sahne yenilendi.` : `${source.name} yenilendi.`);
+    const { made } = await post('redraw', { dir, post: of, id: source.id, knobs: values() });
+    toast(of ? `${source.name} yenilendi. Eskisi klasörde duruyor.` : made.length > 1 ? `${source.name} ve onu kullanan ${made.length - 1} sahne yenilendi.` : `${source.name} yenilendi.`);
     if (it?.source === source) box.close();
   } catch (e) {
     toast(e.message);
     // What was set is kept, though it is not made yet.
-    if (it?.source === source && box.open) await openDrawer(source);
+    if (it?.source === source && box.open) await openDrawer(source, of);
   }
 }
 
@@ -91,17 +93,19 @@ function draw() {
   );
   if (knobs.length) buttons();
 }
-export async function openDrawer(source) {
-  const dir = state.house.open;
+const folderOf = (of) => (of ? state.house?.root : state.house?.open);
+// of: the id of a post, when it is one of its pictures and not a drawing of the open project.
+export async function openDrawer(source, of) {
+  const dir = folderOf(of);
   try {
-    const { knobs, scenes, isOld } = await post('knobs', { dir, id: source.id });
-    if (state.house.open !== dir) return;
-    it = { source, dir, knobs, scenes, isOld, values: Object.fromEntries(knobs.map((k) => [k.name, k.now])) };
+    const { knobs, scenes, isOld } = await post('knobs', { dir, post: of, id: source.id });
+    if (folderOf(of) !== dir) return;
+    it = { source, dir, of, knobs, scenes, isOld, values: Object.fromEntries(knobs.map((k) => [k.name, k.now])) };
     draw();
     if (!box.open) box.showModal();
     look();
   } catch (e) { toast(e.message); }
 }
 box.addEventListener('close', () => { it = null; asked++; clearTimeout(waits); });
-on(['redraw'], () => { if (it?.knobs.length) buttons(); });
-on(['house'], () => { if (it && state.house?.open !== it.dir) box.close(); });
+on(['redraw', 'studio'], () => { if (it?.knobs.length) buttons(); });
+on(['house'], () => { if (it && folderOf(it.of) !== it.dir) box.close(); });

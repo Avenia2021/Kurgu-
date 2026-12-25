@@ -3,6 +3,13 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.27.0 (2026-12-25)
+
+- **Sıfırdan post:** Stüdyo'da "Post fikri üret". Tek görsel ya da kaydırmalı en çok 10 görsel; kare, 4:5 ya da 9:16. Klasörde hiç çekim olmasa da olur: görselleri yapay zekâ
+  kendisi çizer, postu ilk kez gören biri telefondaki boyunda bakar, bulduğu düzeltilir. Tam boy PNG olarak `Bitenler` klasörüne gider, eskisinin üstüne yazılmaz.
+- Biten postun görselleri yan yana durur. "Düzenle" ile rengini ve yazısını kendin değiştirirsin, "Bu postta ne değişsin?" kutusuna yazarak değiştirtirsin.
+- Postu takvimden paylaşmak daha yok; görselleri klasöründen alırsın.
+
 ## 2.26.0 (2026-12-25)
 
 - **Saatlerce uğraşma:** Stüdyo'da filmin yanında süre seçersin: bir kez, 1 saat, 3 saat ya da sabaha kadar. Süre boyunca yeniden dener, filmi ilk kez gören biri eski ve yeni

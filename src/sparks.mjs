@@ -23,7 +23,7 @@ function fateOf(i) {
   return [i.state === 'dropped' ? 'thrown away by the user' : own ? 'chosen by the user' : i.files?.length ? 'made' : 'left lying', i.asked?.length && `they wanted changed: ${i.asked.join(' | ').slice(0, 300)}`].filter(Boolean).join('; ');
 }
 export function historyOf(ideas) {
-  return ideas.slice(-40).map((i) => `- ${i.title}: ${[i.style, i.line].filter(Boolean).join('; ').slice(0, 200)} (${i.seconds}s; ${fateOf(i)})`);
+  return ideas.slice(-40).map((i) => `- ${i.title}: ${[i.style, i.line].filter(Boolean).join('; ').slice(0, 200)} (${i.kind === 'post' ? 'a post' : `${i.seconds}s`}; ${fateOf(i)})`);
 }
 
 // New ideas come in two answers. Asked to think of many and to store the best, ChatGPT stores the first that come; so the many have to be
@@ -41,6 +41,27 @@ export function gather(n, ideas, random = Math.random) {
     ...forms.map((form, k) => `   - ${form} / ${eyes[k]} / ${rules[k]}`),
     '   Also write down those that seem too mad. Judging comes later. What can be drawn, built out of cut-out pieces of the recordings, or told by sound alone is possible as well.',
     ...(history.length ? ['', 'What there is already, and what became of it. Take the same form for nothing new. From what the user chose, threw away and wanted changed, learn what they like, and go further there, not the same way again:', ...history] : []),
+  ].join('\n');
+}
+// The same two answers for posts: pictures that are drawn, to swipe through or alone.
+const TURNS = ['one huge thing and one small word', 'the thing seen from inside or from straight above', 'something is missing, and one notices only what', 'a shadow that shows something else than what throws it', 'the same place twice, and only one thing is another',
+  'one line that runs through all pictures and becomes something at the end', 'a map of something nobody maps', 'a cut through the ground, a machine or a day', 'a scale: the smallest beside the largest', 'a warning sign, a ticket or a label from a world that does not exist',
+  'an animal that does the work of a machine, or the other way round', 'a hand that reaches from one picture into the next', 'a real photo in which one thing is drawn', 'a counting that goes wrong', 'an instruction with one step too many', 'a question whose answer can only be seen'];
+export function gatherPosts(n, ideas, random = Math.random) {
+  const history = historyOf(ideas);
+  return [
+    'This time it is about POSTS: one picture, or 2 to 10 to swipe through, all of them drawn. Now only gather, store nothing yet ("idea add" comes in the next message). What the user asks for goes before all of this.',
+    '1. Write down the five posts everybody would make here (the tip list with icons, the quote on a colour, "did you know", ...). They are forbidden from here on, also in other clothes.',
+    `2. Write a numbered list of ${Math.max(10, n * 4)} others, one sentence each: what ONE sees in the first picture, and why one stays or swipes. Start from what your notes and the recordings tell: a thing, a number that was really said, a mistake, a sentence. Is there no recording, start from what the user told.`,
+    '   These were drawn by lot to push you off the usual way; use, mix or break them:',
+    ...drawn(TURNS, 6, random).map((x) => `   - ${x}`),
+    ...(history.length ? ['', 'What there is already, and what became of it. Take the same for nothing new:', ...history] : []),
+  ].join('\n');
+}
+export function choosePosts(n) {
+  return [
+    'Now be the judge of your list. Throw away what is only words on a ground, what has the name of the firm or a time of day for its idea, what needs an explanation, and what one has scrolled past a hundred times. What stays is understood in three seconds, by its picture and not by its words.',
+    `Store the best ${n} with "idea add", each with "kind":"post", in the form of a post, with a picture idea of its own. The line says the idea in one sentence. Every picture says what is seen on it, large, and the few words that stand on it, letter by letter; "say" stays out where no word is needed. If the notes or the user say how many pictures, every post has that many; otherwise as many as the thought needs and not one more: one is often the strongest. The pictures are drawn by code: choose a look that is strong that way (cut paper, ink, a print in two colours, shadows, one large shape in hard light) and never one that has to pass for a photo; only a photo of theirs looks like a photo. Large hands, faces and bodies come out clumsy: tell it with things, places, light and shadows, and keep people small or outside the picture.`,
   ].join('\n');
 }
 export function choose(n) {

@@ -8,7 +8,11 @@ import { startServer } from '../src/app/server.mjs';
 import { openStudio } from '../src/app/studio.mjs';
 import { UserError } from '../src/errors.mjs';
 import { ingestFile } from '../src/ingest.mjs';
-import { addIdeas, readStudio, STUDIO } from '../src/studio.mjs';
+import { findBrowser } from '../src/closed.mjs';
+import { write } from '../src/drawing.mjs';
+import { openFilm, renderFilm } from '../src/film.mjs';
+import { setWay } from '../src/consent.mjs';
+import { addIdeas, changeStudio, readStudio, STUDIO } from '../src/studio.mjs';
 import { fileURLToPath } from 'node:url';
 import { isAllowed, wayOf } from '../src/consent.mjs';
 import { tempDir } from './helpers.mjs';
@@ -22,10 +26,11 @@ const CUT = `${RUN('do', 'canvas 640x360; add say 0-1')}\nSAY Film hazır`;
 const MAKES = [['Make this film, from', CUT, true], ['^Look at this film', 'SAY NOTHING', true]];
 const idea = (title, more = {}) => ({ title, line: 'x', seconds: 10, shapes: ['16:9'], scenes: [{ at: '0-10', see: 'sayaç' }], ...more });
 
-async function studio(work, { plan = [], ideas = [], ...options } = {}) {
-  const [dir, home] = [tempDir(['say.mp4']), tempDir()];
-  await ingestFile(dir, join(dir, 'say.mp4'));
+async function studio(work, { plan = [], ideas = [], files = ['say.mp4'], before = async () => {}, ...options } = {}) {
+  const [dir, home] = [tempDir(files), tempDir()];
+  for (const f of files) await ingestFile(dir, join(dir, f));
   if (ideas.length) await addIdeas(dir, JSON.stringify(ideas));
+  await before(dir);
   const [log, script] = [join(home, 'log.jsonl'), join(home, 'plan.json')];
   const again = (p) => writeFileSync(script, JSON.stringify(p));
   again(plan);
@@ -379,3 +384,57 @@ test('ideas are gathered first and chosen from in a second answer, and only that
   assert.deepEqual(p.talk.items.map((i) => i.text), ['Çekimleri tanı ve fikir üret.', 'Seçtim']);
   assert.equal(readStudio(dir).ideas.length, 1);
 }, { plan: [['only gather', 'SAY Uzun liste'], ['Now be the judge', `${RUN('idea', 'add', JSON.stringify(idea('Tek')))}\nSAY Seçtim`]] }));
+
+const post = (title, more = {}) => ({ kind: 'post', title, line: 'x', shapes: ['1:1'], scenes: [{ see: 'gölge' }], ...more });
+describe('posts', () => {
+  test('are thought up on their own, also where nothing was filmed', () => studio(async ({ dir, s, until, sent }) => {
+    assert.throws(() => s.think(), /needs recordings/);
+    await s.think({ kind: 'post' });
+    const p = await until((x) => x.ideas.length === 1 && !x.talk.busy);
+    assert.deepEqual([p.ideas[0].kind, p.talk.items[0].text], ['post', 'Post fikirleri üret.']);
+    assert.match(sent()[0], /POSTS[\s\S]*only gather/);
+    assert.match(sent()[1], /"kind":"post"/);
+    // Where the user wants nothing drawn there is no post, and hours of work are not offered for one.
+    setWay((...x) => join(dir, '.kurgu', ...x), 'plain');
+    await assert.rejects(() => s.approve({ id: 'f1' }), /nothing may be drawn/);
+    await assert.rejects(() => s.more({ id: 'f1', effort: 60 }), /made once/);
+    assert.deepEqual(states(dir), ['Tohum new']);
+  }, { files: [], plan: [['only gather', 'SAY Liste'], ['Now be the judge', `${RUN('idea', 'add', JSON.stringify(post('Tohum')))}\nSAY Buldum`]] }));
+
+  test('are never what the loop or a rule of the calendar takes for a film', () => studio(async ({ dir, s, until }) => {
+    await changeStudio(dir, (x) => { Object.assign(x.ideas[0], { by: 'loop', slot: 'k1/2027-01-05', files: [{ n: 1, name: 'Bitenler/x.png' }] }); });
+    s.look();
+    assert.equal(s.ideaFor('k1/2027-01-05'), null);
+    await assert.rejects(() => s.commission({ slot: 'k1/2027-01-12', text: 'Salı filmi', show: 'Kural' }), /had no idea/);
+    s.loop({ until: Date.now() + 3_600_000, count: 1 });
+    await until((x) => !x.run && x.note);
+    assert.deepEqual(states(dir), ['Tohum new', 'Kural new', 'Döngü new', 'Film done']);
+  }, { ideas: [post('Tohum')], minute: 60_000, plan: [['only gather', 'SAY Liste'], ['Salı filmi', `${RUN('idea', 'add', JSON.stringify(post('Kural')))}\nSAY Buldum`],
+    ['The loop is on', `${RUN('idea', 'add', JSON.stringify([post('Döngü'), idea('Film')]))}\nSAY Buldum`], ['only gather', 'SAY Liste'], ...MAKES] }));
+
+  test('that are done are turned by hand: the picture is made anew beside the old one', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ dir, s, until }) => {
+    s.look();
+    const { knobs } = await s.workshop.knobs('f1', { id: 'gorsel1' });
+    assert.deepEqual(knobs.map((k) => [k.name, k.now]), [['renk', '#ff0000']]);
+    const small = await s.workshop.trial('f1', { id: 'gorsel1', knobs: { renk: '#0000ff' } });
+    assert.deepEqual([small.w, small.h], [540, 540]);
+    await s.workshop.redraw('f1', { id: 'gorsel1', knobs: { renk: '#00ff00' } });
+    const { ideas: [i], redraw } = await until((x) => x.ideas[0].files.length === 2);
+    assert.deepEqual([i.files.map((f) => f.name), redraw], [['Bitenler/Tohum/Tohum_01.png', 'Bitenler/Tohum/Tohum_01-2.png'], null]);
+    const { file, type } = await s.media(`picture/${i.files[1].name}`);
+    assert.deepEqual([existsSync(file), type], [true, 'image/png']);
+    // Nothing else of the disk comes out of there, whatever the file says.
+    for (const name of ['kurgu.json', '../x.png', 'Bitenler/../foto.png', 'say.mp4']) {
+      await changeStudio(dir, (x) => { x.ideas[0].files.push({ n: 1, name }); });
+      s.look();
+      assert.deepEqual(await s.media(`picture/${name}`), { gone: true }, name);
+    }
+    await assert.rejects(() => s.workshop.knobs('f1', { id: '../x' }), UserError);
+    await assert.rejects(() => s.workshop.knobs('f2', { id: 'gorsel1' }), UserError);
+  }, { ideas: [post('Tohum'), idea('Film')], before: async (dir) => {
+    const { dir: at } = await openFilm(dir, 'f1');
+    await write(at, 'gorsel1', "export const film = { seconds: 1 };\nexport const knobs = { renk: '#ff0000' };\nexport function draw(x, t, k) { x.fillStyle = k.knobs.renk; x.fillRect(0, 0, k.w, k.h); }");
+    await renderFilm(at);
+    await changeStudio(dir, (x) => { x.ideas[0].state = 'done'; });
+  } }));
+});
