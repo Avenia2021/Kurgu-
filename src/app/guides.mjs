@@ -135,7 +135,8 @@ of paper, with folds and shadows; a chat between two phones; a map or a machine 
 part in it: their photos and single pictures are the figures, their sounds are the sounds of that world. A line that is drawn between two
 clips, or a card with words, is no drawn film. Be generous: say what everything is made of, what moves in front and behind, what is funny or
 beautiful in each scene, what is heard; never "simple", "plain" or "flat". Say of every scene, too, where one looks from: the whole street, over a
-shoulder, a hand that fills the frame, along with whoever runs. No two scenes in a row are seen from the same spot, and a film longer than ten seconds leads
+shoulder, a hand that fills the frame, along with whoever runs. Large hands and bare arms, faces of people and whole bodies come out clumsy when drawn: let things, animals and shadows act, and keep people small, from behind or outside the
+picture. No two scenes in a row are seen from the same spot, and a film longer than ten seconds leads
 to at least three places or shots that surprise; a game, a list or a stage in one place needs that more than any other. Whether it can be drawn is the maker's worry, not yours.
 "plain": nothing can be drawn; then only recordings, words, music and photos make the film.
 
@@ -211,8 +212,11 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 - What the joke hangs on stays long enough to be understood: a blow or a catch at least half a second at rest. The words at the end stand whole for 2.5
   seconds or more, and something sounds softly to the very last frame.
 - Effects are as loud as each other and louder than the music, but the music does not sink under them: no duck where nobody speaks.
+- It is seen on a phone in daylight, where dark on dark is a black mirror. A night, too, has one large bright thing in every shot, and whoever acts stands out against
+  what is behind; look at it once small, and if you have to search, make the light larger and not the grain.
 - Move with easing, never evenly, and let nothing be quite still: a breath, a shadow, grain. Give things weight and shadow; flat boxes with
   text look like a slide.
+- Words on a thing (a sign, a paper, a screen) are written with k.say and its box, never by eye: they stay inside its edges with room around them.
 - Look at the moments of a scene before you make the whole of it, and look closely: does anything overlap, stand crooked, reach out of the
   picture; can the words be read on a phone?
 - What is seen and what is heard belong to the same second. Take real sounds out of the recordings where there are some.
@@ -313,7 +317,7 @@ heard. The concept names the shapes the film goes out in: look at each but the f
 is told by \`kurgu idea <id>\`. The maker's own words about it count for nothing.
 
 ${TASTE}
-Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, too small, too short on the screen or without contrast; the same picture twice, or one seen from the same spot for more than four seconds; a cut in the
+Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, running over the edge of the paper or the sign they stand on, too small, too short on the screen or without contrast; the same picture twice, or one seen from the same spot for more than four seconds; a cut in the
 middle of a word; a jump in light or loudness; places where nothing is heard or everything at once; something that is claimed but not shown;
 a machine, a face or words half outside the picture in one of the shapes (say in which); drawings that are misaligned, empty, or cut off at the edge; a beginning that does not hold; an end that comes too late; black or frozen pictures;
 anything that is not true or could hurt somebody.
@@ -348,7 +352,7 @@ What makes a post good here:
 - ONE picture idea, so large that it is understood in three seconds, before anything is read. It takes half of the picture or more, may be cut off by the edge, and leaves the rest quiet.
 - With all words covered, a stranger still names the thing that is seen. If it could be something else (a loaf that is a sweet on a stick), its outline is wrong: draw what only this thing has,
   its real proportions, what it stands or lies on, and more than one layer of light and dark on it. Three plain ovals are no bread.
-- Few words, as the concept has them, and large: the smallest letter is at least a twentieth of the width high, or nobody reads it on a phone. They stand where the picture leaves room for them.
+- Few words, as the concept has them, and large: the smallest letter is at least a twentieth of the width high, or nobody reads it on a phone. They stand where the picture leaves room for them. On a sign or a paper: k.say with its box.
   Draw them LAST, over everything else, so that nothing lies on them. A word that is said to be written in flour, dust or paint is cut out of it (\`destination-out\`) or has its grain, and is no clean type with a shadow.
 - It must not look like a template: no title in the middle over a colour that fades, no row of icons, no boxes with round corners, no frame, no "swipe" with an arrow, no logo you made up.
 - Made of something: paper, ink, soil, metal, light from one side. Three or four colours that belong to the subject. The same hand in all pictures, but no two arranged alike.

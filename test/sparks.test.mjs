@@ -15,6 +15,8 @@ test('posts are thought up in the same two answers, as pictures', () => {
   assert.match(gatherPosts(3, []), /POSTS[\s\S]*store nothing yet[\s\S]*forbidden/);
   assert.match(gatherPosts(3, [idea('A', { kind: 'post', seconds: undefined })]), /- A: mizahi; x \(a post; left lying\)/);
   assert.notEqual(gatherPosts(3, []), gatherPosts(3, []));
+  // Whom it is for comes before the list, or no idea has them in it.
+  for (const text of [gather(3, []), gatherPosts(3, [])]) assert.match(text, /2\. [^\n]*who is to see this[^\n]*\n3\. Write a numbered list/);
   assert.match(choosePosts(3), /best 3[\s\S]*"kind":"post"/);
 });
 test('what became of the ideas before is told, and nothing when there are none', () => {

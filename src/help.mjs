@@ -718,6 +718,7 @@ carried from one to the next. There is no page, so no document: another canvas i
   k.paper(x, '#22365c')  the whole ground as lit paper, first of all. k.finish(x): darker edges and living grain, before the words
   k.cut(x, (p) => p.ellipse(...), '#e0752e', { lift: 1 })   a shape cut out of paper, with a skin, an edge and a shadow; lift: how far it stands off
   k.say(x, 'KAZANDIN!', { at: [0.5, 0.4], size: 0.2, colour: '#ffd84d' })   words that can be read on every ground and never leave the frame
+                         on a sign, a paper, a bag: { box: [x, y, w, h], size: 0.2 } in dots, as the canvas stands; they are broken and made smaller until they fit
   k.figure(x, { at: [0.3, 0.8], tall: 0.45, shape: 'loaf', colour: '#e8a04c', mood: 'wide', look: [1, 0], arms: 'up', walk: t * 2, hop: k.hop(t, 3, 8, 5), turn: 1 })
                          somebody with a face, arms, legs and a shadow; at: the feet; walk: steps, or left out; turn: -1 looks the other way.
                          shape: loaf round box drop tall, or your own (p) => ... in a box from -0.5 to 0.5 and -1 to 0 with the ground at 0

@@ -3,6 +3,12 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.29.0 (2026-12-25)
+
+- **Fikirler izleyecek kişiden başlar:** Yapay zekâ önce bunu kimin, nerede, ne yaparken göreceğini yazar; listesinin en az üçte biri o andan yola çıkar. Post fikirleri de öyle.
+- Çizimler telefonda gündüz de seçilecek kadar aydınlık: gece sahnesinde de büyük ve parlak bir şey olur. Kodla kaba çıkan büyük eller ve bedenler yerine eşyalar, hayvanlar ve gölgeler oynar.
+- Tabelanın, kâğıdın, ekranın üstündeki yazı kenarından taşmaz: `k.say(..., { box })` sığana kadar böler ve küçültür. Filmi ilk izleyen de taşan yazıyı arar.
+
 ## 2.28.0 (2026-12-25)
 
 - **Çizimlerde kamera:** `k.camera` ile çizilen bir yer uzaktan, yakından ve yanından kayarak görünür; kenarı hiç açılmaz, yazılar yerinde kalır. Fikirler artık her

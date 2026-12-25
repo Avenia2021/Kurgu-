@@ -47,8 +47,30 @@ export function craft(k) {
     x.fillStyle = skinOf(x); x.fill(path);
     x.restore();
   };
+  // Words on a thing: whole inside box ([x, y, w, h] in dots, wherever the canvas stands), as large as size allows, and without an edge, like ink.
+  const write = (x, text, [bx, by, bw, bh], { size, colour, font, weight, align }) => {
+    if (![bx, by, bw, bh].every(Number.isFinite) || !(bw > 0 && bh > 0)) throw new Error('k.say: box has to be [x, y, w, h] in dots, e.g. { box: [100, 200, 400, 150] }');
+    const [mx, my] = [bw * 0.05, bh * 0.05];
+    const words = String(text).split('\n').map((l) => l.split(' '));
+    x.save();
+    let [px, lines, w] = [Math.max(0.01, size) * unit, [], 0];
+    for (; ; px *= 0.94) {
+      x.font = `${weight} ${px}px "${font}"`;
+      lines = words.flatMap((l) => l.reduce((all, v) => { const last = all.at(-1); if (last && x.measureText(`${last} ${v}`).width <= bw - 2 * mx) all[all.length - 1] = `${last} ${v}`; else all.push(v); return all; }, []));
+      w = Math.max(...lines.map((l) => x.measureText(l).width));
+      if ((w <= bw - 2 * mx && lines.length * px * 1.15 <= bh - 2 * my) || px < 2) break;
+    }
+    const h = lines.length * px * 1.15;
+    const top = by + (bh - h) / 2;
+    const sx = align === 'center' ? bx + bw / 2 : align === 'right' ? bx + bw - mx : bx + mx;
+    x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = colour;
+    lines.forEach((l, i) => x.fillText(l, sx, top + px * 1.15 * (i + 0.5)));
+    x.restore();
+    return { x: align === 'center' ? sx - w / 2 : align === 'right' ? sx - w : sx, y: top, w, h };
+  };
   // Words that are always whole inside the frame and readable: broken into lines, made smaller if need be, with an edge of the other brightness.
-  const say = (x, text, { at = [0.5, 0.5], size = 0.1, colour = '#fff4dc', font = 'Segoe UI', weight = 900, width = 0.88, align = 'center' } = {}) => {
+  const say = (x, text, { at = [0.5, 0.5], size = 0.1, colour = '#fff4dc', font = 'Segoe UI', weight = 900, width = 0.88, align = 'center', box = null } = {}) => {
+    if (box) return write(x, text, box, { size, colour, font, weight, align });
     const most = width * k.w;
     const words = String(text).split('\n').map((l) => l.split(' '));
     let px = Math.max(0.045, size) * unit;

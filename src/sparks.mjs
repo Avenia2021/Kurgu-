@@ -36,7 +36,8 @@ export function gather(n, ideas, random = Math.random) {
   return [
     `Now only gather, store nothing yet ("idea add" comes in the next message). What the user asks for goes before all of this.`,
     '1. Write down the five films everybody would make of these recordings (the day in order, the portrait with music, ...). They are forbidden from here on, also in other clothes.',
-    `2. Write a numbered list of ${many} other films, one or two sentences each: what one sees first, what is strange or funny about it, how it ends. Start from what is odd in THESE recordings: a sound, a movement, a sentence, a mistake.`,
+    '2. Write down in two sentences who is to see this (your notes and the user say it; if not, who would): where they are when it comes up on their phone, what they are doing in that very minute, and what they know of it but nobody has ever shown them. At least a third of your list starts from that minute.',
+    `3. Write a numbered list of ${many} other films, one or two sentences each: what one sees first, what is strange or funny about it, how it ends. Start from what is odd in THESE recordings: a sound, a movement, a sentence, a mistake.`,
     '   At least half of them take a form that is no ordinary film. These were drawn by lot to push you off the usual way (a form / an eye / a rule); use, mix or break them:',
     ...forms.map((form, k) => `   - ${form} / ${eyes[k]} / ${rules[k]}`),
     '   Also write down those that seem too mad. Judging comes later. What can be drawn, built out of cut-out pieces of the recordings, or told by sound alone is possible as well.',
@@ -52,7 +53,8 @@ export function gatherPosts(n, ideas, random = Math.random) {
   return [
     'This time it is about POSTS: one picture, or 2 to 10 to swipe through, all of them drawn. Now only gather, store nothing yet ("idea add" comes in the next message). What the user asks for goes before all of this.',
     '1. Write down the five posts everybody would make here (the tip list with icons, the quote on a colour, "did you know", ...). They are forbidden from here on, also in other clothes.',
-    `2. Write a numbered list of ${Math.max(10, n * 4)} others, one sentence each: what ONE sees in the first picture, and why one stays or swipes. Start from what your notes and the recordings tell: a thing, a number that was really said, a mistake, a sentence. Is there no recording, start from what the user told.`,
+    '2. Write down in two sentences who is to see this (your notes and the user say it; if not, who would): where they are when it comes up on their phone, what they are doing in that very minute, and what they know of it but nobody has ever shown them. At least a third of your list starts from that minute.',
+    `3. Write a numbered list of ${Math.max(10, n * 4)} others, one sentence each: what ONE sees in the first picture, and why one stays or swipes. Start from what your notes and the recordings tell: a thing, a number that was really said, a mistake, a sentence. Is there no recording, start from what the user told.`,
     '   These were drawn by lot to push you off the usual way; use, mix or break them:',
     ...drawn(TURNS, 6, random).map((x) => `   - ${x}`),
     ...(history.length ? ['', 'What there is already, and what became of it. Take the same for nothing new:', ...history] : []),
@@ -66,7 +68,7 @@ export function choosePosts(n) {
 }
 export function choose(n) {
   return [
-    `Now be the judge of your list. Throw away what could be made of anybody's recordings just as well, what is only a montage with a nice mood, and what one would not tell a friend about in one sentence. Do not fall back on the safe ones: of two that are left, the bolder one wins, as long as it can be made well.`,
+    `Now be the judge of your list. Throw away what could be made of anybody's recordings just as well, what is only a montage with a nice mood, and what one would not tell a friend about in one sentence. Ask of each what those it is for see of themselves in it; if nothing, it has to be very good for another reason. Do not fall back on the safe ones: of two that are left, the bolder one wins, as long as it can be made well.`,
     `Keep the best ${n}${n > 1 ? ', each in another form' : ''}. Give each a turn or a surprise that the scenes really show, scene by scene, so that somebody who only reads the concept makes exactly this film and not a tame one.`,
   ].join('\n');
 }

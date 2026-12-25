@@ -358,6 +358,30 @@ export function draw(x, t, k) {
 }`);
     await look(dir, 'sars', { times: ['0.2', '0.5', '0.54', '0.58', '0.62', '0.7', '0.8', '1.9'] });
   });
+  // Words on a sign, a paper or a bag: they stay on it, however long they are and wherever it is moved.
+  test('words are fitted into the thing they stand on', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'ilan', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  const [a, b, w, h] = [90, 40, 120, 60];
+  for (const text of ['sıcak ekmek kokusu', 'BULUNDUBULUNDUBULUNDU', 'Şğ\\nen son görüldüğü yer bizim mahalle, dokuzu beş geçe']) {
+    x.save(); x.translate(10, 5);
+    const r = k.say(x, text, { box: [a, b, w, h], size: 0.4, colour: '#000000' });
+    x.restore();
+    if (r.x < a || r.y < b || r.x + r.w > a + w + 0.01 || r.y + r.h > b + h + 0.01) throw new Error('says it is outside: ' + JSON.stringify(r));
+    const m = x.getTransform(); const [sx, sy] = [m.a, m.d];
+    const d = x.getImageData(0, 0, x.canvas.width, x.canvas.height); let ink = 0;
+    for (let i = 0; i < d.data.length; i += 4) if (d.data[i] < 128) { const [px, py] = [(i / 4) % d.width / sx - 10, Math.floor(i / 4 / d.width) / sy - 5]; ink++; if (px < a - 1 || px > a + w + 1 || py < b - 1 || py > b + h + 1) throw new Error(text + ' runs over at ' + px + ', ' + py); }
+    if (ink < 60) throw new Error('nothing is written');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  }
+}`);
+    await look(dir, 'ilan', { times: ['0'] });
+    await write(dir, 'bozuk', "export const film = { seconds: 1 }; export function draw(x, t, k) { k.say(x, 'a', { box: [0, 0, 0, 10] }); }");
+    await refused(look(dir, 'bozuk', { times: ['0'] }), /k\.say: box/);
+  });
   // One place in one drawing still needs shots: far, near, along. The edge of what is drawn never comes into the picture.
   test('a camera shows the place from far and from near, jumps and travels, and never leaves it', async () => {
     const dir = await project('say.mp4');
