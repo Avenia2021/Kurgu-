@@ -725,6 +725,9 @@ carried from one to the next. There is no page, so no document: another canvas i
   k.eyes(x, cx, cy, r, { mood: 'open wide happy shut', look: [1, 0] })   eyes that blink: anything becomes somebody
   k.hop(t, 3, 8, 5)      five jumps from second 3 to 8: { up, sx, sy }; y = ground - up * height, x.scale(sx, sy) with its feet at 0
   k.shake(x, t, 8.5, { size: 0.02 })   a blow at second 8.5: before anything is drawn; the edge of the picture never opens
+  k.camera(x, t, [[0, [0.5, 0.5], 1], [2, [0.3, 0.6], 2.2], [4, [0.7, 0.6], 1.5, 0.8]], () => { ... })   shots of one place: from second 0 all of it, a cut
+                         at 2 to 2.2 times as near with x, y in the middle, from 4 on it travels 0.8 seconds. Draw the place and who is in it inside,
+                         k.finish, words and a score after it. A piece that is seen from near needs a larger size of its own, or it is soft
   k.sfx(a, 'hop', 3.2, 0.8)   in sound(): hop land coin thud creak crunch paper win lose meow, at this second
   k.tune(a, 'C4 E4 G4 - C5:2', { from: 0, beat: 0.25, vol: 0.4, type: 'triangle' })   a melody; - is a rest, :2 lasts two beats
   k.piece('adam', { t, x: 0.3, y: 0.9, h: 0.6, turn: 1, knobs: { ten: '#3a7' } })   another drawing, live, at second t of its own: x, y is the middle of its

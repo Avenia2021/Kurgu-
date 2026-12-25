@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.28.0 (2026-12-25)
+
+- **Çizimlerde kamera:** `k.camera` ile çizilen bir yer uzaktan, yakından ve yanından kayarak görünür; kenarı hiç açılmaz, yazılar yerinde kalır. Fikirler artık her
+  sahnede nereden bakıldığını da söyler, filmi ilk kez izleyen de aynı yerden uzun süre bakan sahneyi zayıf sayar.
+
 ## 2.27.0 (2026-12-25)
 
 - **Sıfırdan post:** Stüdyo'da "Post fikri üret". Tek görsel ya da kaydırmalı en çok 10 görsel; kare, 4:5 ya da 9:16. Klasörde hiç çekim olmasa da olur: görselleri yapay zekâ

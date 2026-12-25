@@ -137,6 +137,31 @@ export function craft(k) {
     x.scale(z, z);
     x.translate(-k.w / 2, -k.h / 2);
   };
+  // One place seen from far, from near and along: shots is [[from second, [x, y] in the middle, how near, seconds it travels there]], without the last it
+  // is a cut. What is drawn in world is seen through it, what comes after is not. While it rests it creeps nearer; it never looks past the edge.
+  const camera = (x, t, shots, world) => {
+    const wrong = (what) => { throw new Error(`k.camera: ${what}`); };
+    if (!Array.isArray(shots) || !shots.length || typeof world !== 'function') wrong('it takes shots and what they show: k.camera(x, t, [[0, [0.5, 0.5], 1], [2, [0.4, 0.6], 2]], () => { ... })');
+    shots.forEach(([from, at, near, long = 0], i) => {
+      if (![from, at?.[0], at?.[1], near, long].every(Number.isFinite) || long < 0) wrong(`shot ${i + 1} has to be [second, [x, y], how near, seconds it travels]`);
+      if (near < 1 || near > 8) wrong(`how near goes from 1 (the whole place) to 8, not ${near}`);
+      if (i && from <= shots[i - 1][0]) wrong(`each shot begins after the one before it, but ${from} comes after ${shots[i - 1][0]}`);
+    });
+    const seen = (i) => {
+      const [from, at, near, long = 0] = shots[i];
+      const here = [...at, near * (1 + 0.012 * Math.max(0, Math.min(6, t - from)))];
+      if (!i || !long || t >= from + long) return here;
+      const [a, u] = [seen(i - 1), k.ease.inOut((t - from) / long)];
+      return [a[0] + (here[0] - a[0]) * u, a[1] + (here[1] - a[1]) * u, a[2] * (here[2] / a[2]) ** u];
+    };
+    const [cx, cy, z] = seen(Math.max(0, shots.findLastIndex(([from]) => from <= t)));
+    const inside = (v) => Math.max(0.5 / z, Math.min(1 - 0.5 / z, v));
+    x.save();
+    try {
+      x.translate(k.w / 2, k.h / 2); x.scale(z, z); x.translate(-inside(cx) * k.w, -inside(cy) * k.h);
+      world();
+    } finally { x.restore(); }
+  };
   const hop = (t, from, to, times = 1) => {
     if (t <= from || t >= to) { const b = 0.025 * Math.sin(t * 4.2); return { up: 0, sx: 1 - b, sy: 1 + b }; }
     const v = (((t - from) / (to - from)) * times) % 1;
@@ -229,5 +254,5 @@ export function craft(k) {
     }
     return at;
   };
-  return { paper, cut, say, figure, hop, shake, eyes, finish, sfx, tune };
+  return { paper, cut, say, figure, hop, shake, camera, eyes, finish, sfx, tune };
 }

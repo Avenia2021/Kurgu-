@@ -358,6 +358,33 @@ export function draw(x, t, k) {
 }`);
     await look(dir, 'sars', { times: ['0.2', '0.5', '0.54', '0.58', '0.62', '0.7', '0.8', '1.9'] });
   });
+  // One place in one drawing still needs shots: far, near, along. The edge of what is drawn never comes into the picture.
+  test('a camera shows the place from far and from near, jumps and travels, and never leaves it', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'kamera', `export const film = { seconds: 4 };
+const shots = [[0, [0.5, 0.5], 1], [1, [0, 1], 2], [2, [0.75, 0.5], 1.5, 0.8]];
+const at = (x, t, k) => { let m; k.camera(x, t, shots, () => { m = x.getTransform(); }); return m; };
+const near = (a, b, what) => { if (Math.abs(a - b) > 0.02) throw new Error(what + ': ' + a + ', not ' + b); };
+export function draw(x, t, k) {
+  const plain = x.getTransform();
+  near(at(x, 0, k).a / plain.a, 1, 'begins far');
+  near(at(x, 1, k).a / plain.a, 2, 'jumps near');
+  near(at(x, 2, k).a, at(x, 1.999, k).a, 'travels from where it was');
+  near(at(x, 2.8, k).a / plain.a, 1.5, 'arrives');
+  if (!(at(x, 2.4, k).a < at(x, 2, k).a)) throw new Error('is not on its way');
+  if (!(at(x, 0.9, k).a > plain.a)) throw new Error('is quite still');
+  k.camera(x, t, shots, () => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h); });
+  const m = x.getTransform(); if (m.a !== plain.a || m.e !== plain.e || m.f !== plain.f) throw new Error('the words after it are moved too');
+  const [a, b] = [x.getImageData(0, 0, k.w, k.h).data, k.w * k.h * 4];
+  for (let i = 0; i < b; i += 4) if (a[i] < 250 || a[i + 3] < 250) throw new Error('an edge at ' + t);
+}`);
+    await look(dir, 'kamera', { times: ['0', '0.9', '1', '1.5', '2.2', '2.8', '3.9'] });
+    for (const [shots, why] of [['[]', /k\.camera: .*shots/], ['[[0, [0.5, 0.5], 0.5]]', /k\.camera: .*1 .*8/], ['[[2, [0.5, 0.5], 1], [1, [0.5, 0.5], 1]]', /k\.camera: .*after/]]) {
+      await write(dir, 'yanlis', `export const film = { seconds: 1 }; export function draw(x, t, k) { k.camera(x, t, ${shots}, () => {}); }`);
+      await refused(look(dir, 'yanlis', { times: ['0'] }), why);
+    }
+  });
   test('sounds are heard at their second, and one that is not there is named', async () => {
     const dir = await project('say.mp4');
     await write(dir, 'sesler', `export const film = { seconds: 12 }; const all = ['hop', 'land', 'coin', 'thud', 'creak', 'crunch', 'paper', 'win', 'lose', 'meow'];

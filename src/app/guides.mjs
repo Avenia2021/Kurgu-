@@ -134,7 +134,9 @@ in a world no camera has seen, drawn for more than half of their length: a small
 of paper, with folds and shadows; a chat between two phones; a map or a machine that comes alive and plays the music. The recordings play their
 part in it: their photos and single pictures are the figures, their sounds are the sounds of that world. A line that is drawn between two
 clips, or a card with words, is no drawn film. Be generous: say what everything is made of, what moves in front and behind, what is funny or
-beautiful in each scene, what is heard; never "simple", "plain" or "flat". Whether it can be drawn is the maker's worry, not yours.
+beautiful in each scene, what is heard; never "simple", "plain" or "flat". Say of every scene, too, where one looks from: the whole street, over a
+shoulder, a hand that fills the frame, along with whoever runs. No two scenes in a row are seen from the same spot, and a film longer than ten seconds leads
+to at least three places or shots that surprise; a game, a list or a stage in one place needs that more than any other. Whether it can be drawn is the maker's worry, not yours.
 "plain": nothing can be drawn; then only recordings, words, music and photos make the film.
 
 ${TASTE}
@@ -204,6 +206,8 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
   without any sound is not done.
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is
   open again, a colour turns cold). If there has to be a cut, the second begins with exactly the numbers the first ends with; compare the two frames.
+- One drawing is not one view. A film that looks at its place from the same spot for more than three or four seconds is left. Use k.camera: the whole place, then
+  near to a face or a hand, then along with whoever runs, near again for the blow. Every shot shows something the one before did not; words and a score lie over it, outside.
 - What the joke hangs on stays long enough to be understood: a blow or a catch at least half a second at rest. The words at the end stand whole for 2.5
   seconds or more, and something sounds softly to the very last frame.
 - Effects are as loud as each other and louder than the music, but the music does not sink under them: no duck where nobody speaks.
@@ -239,6 +243,7 @@ export const uses = { caydanlik: 'caydanlik piece' };
 export function draw(x, t, k) {
   const { w, h } = k, u = Math.min(w, h), floor = h * 0.7, round = Math.PI * 2;
   k.shake(x, t, 4.1, { size: 0.015 });                                               // it lands after the last jump
+  k.camera(x, t, [[0, [0.5, 0.5], 1], [1.2, [0.42, 0.57], 1.5], [2, [0.5, 0.5], 1, 0.5]], () => {   // the kitchen, near when it gets a fright, back as it runs
   k.paper(x, '#5b8c7b');                                                             // far behind: the wall, a window with the moon
   k.cut(x, (p) => p.roundRect(w * 0.64, h * 0.08, w * 0.26, h * 0.4, u * 0.03), '#24405e', { lift: 0.5 });
   k.cut(x, (p) => p.arc(w * 0.82, h * 0.19, u * 0.05, 0, round), '#f6d98b', { lift: 0.3 });
@@ -248,6 +253,7 @@ export function draw(x, t, k) {
   k.cut(x, (p) => p.rect(-20, floor, w + 40, h), '#8a4b38', { lift: 1.5 });   // where it happens: the table
   k.piece('caydanlik', { t, x: k.mix(0.4, 0.56, k.go(t, 2, 4.1, 'line')), y: 0.79, h: 0.75 });   // who acts: half the height of the frame, its mood follows what happens
   k.cut(x, (p) => p.ellipse(w * 0.99, h * 1.02, w * 0.13, h * 0.3, -0.2, 0, round), '#2f4f45', { lift: 2.5 });   // near: a leaf at the edge
+  });
   k.finish(x);
   // Below, where it covers nobody, and long enough to be read twice.
   if (t > 1.3) k.say(x, 'Yine mi ben?', { at: [0.44, 0.92], size: 0.13 * k.go(t, 1.3, 1.6, 'back') });
@@ -307,7 +313,7 @@ heard. The concept names the shapes the film goes out in: look at each but the f
 is told by \`kurgu idea <id>\`. The maker's own words about it count for nothing.
 
 ${TASTE}
-Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, too small, too short on the screen or without contrast; the same picture twice; a cut in the
+Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, too small, too short on the screen or without contrast; the same picture twice, or one seen from the same spot for more than four seconds; a cut in the
 middle of a word; a jump in light or loudness; places where nothing is heard or everything at once; something that is claimed but not shown;
 a machine, a face or words half outside the picture in one of the shapes (say in which); drawings that are misaligned, empty, or cut off at the edge; a beginning that does not hold; an end that comes too late; black or frozen pictures;
 anything that is not true or could hurt somebody.
