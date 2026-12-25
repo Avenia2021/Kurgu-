@@ -5,7 +5,33 @@ import { chance } from './kit.js';
 
 const light = (c) => { const [r, g, b] = c; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
-export function craft(k) {
+// tell(text): words that run over the edge of the shape they stand on. Said once for every text.
+export function craft(k, tell = null) {
+  let [cuts, when] = [[], null]; // the shapes of this frame, the last one on top
+  const told = new Set();
+  const under = (x, path) => {
+    if (!tell || x.globalAlpha < 0.5) return;
+    if (when !== k.f) [cuts, when] = [[], k.f];
+    cuts.push({ path, at: x.getTransform(), on: x.canvas });
+    if (cuts.length > 600) cuts.shift();
+  };
+  // Mostly on a shape and with an end beside it: that is a sign that is too narrow. A line across half the picture with something small behind it is none.
+  const crosses = (x, text, { x: left, y: top, w, h }) => {
+    if (!tell || told.has(text) || when !== k.f) return;
+    const here = x.getTransform();
+    const spots = Array.from({ length: 11 }, (_, i) => new DOMPoint(left + w * (0.01 + 0.098 * i), top + h / 2).matrixTransform(here));
+    x.save();
+    for (let i = cuts.length - 1; i >= 0; i--) {
+      const { path, at, on } = cuts[i];
+      if (on !== x.canvas) continue;
+      x.setTransform(at);
+      const on11 = spots.map((p) => x.isPointInPath(path, p.x, p.y));
+      if (!on11[5]) continue;
+      if (on11.filter(Boolean).length > 5 && !(on11[0] && on11[10])) { told.add(text); tell(String(text)); }
+      break;
+    }
+    x.restore();
+  };
   const unit = Math.min(k.w, k.h);
   let skin = null; // fine fibres and specks, neither light nor dark in all
   const skinOf = (x) => {
@@ -38,6 +64,7 @@ export function craft(k) {
   const cut = (x, shape, colour, { lift = 1, grain = 1 } = {}) => {
     let path = shape;
     if (typeof shape === 'function') { path = new Path2D(); shape(path); }
+    under(x, path);
     x.save();
     if (lift > 0) { x.shadowColor = 'rgba(0,0,15,.42)'; x.shadowBlur = unit * 0.022 * lift; x.shadowOffsetX = unit * 0.005 * lift; x.shadowOffsetY = unit * 0.012 * lift; }
     x.fillStyle = colour; x.fill(path);
@@ -90,6 +117,7 @@ export function craft(k) {
     const sx = align === 'center' ? left + w / 2 : align === 'right' ? left + w : left;
     for (const draw of ['strokeText', 'fillText']) lines.forEach((l, i) => x[draw](l, sx, top + px * 1.15 * (i + 0.5)));
     x.restore();
+    crosses(x, text, { x: left, y: top, w, h });
     return { x: left, y: top, w, h };
   };
   // Jumps between two seconds: up (0 on the ground, 1 at the top), and how it is squeezed and stretched (for x.scale). On the ground it breathes.

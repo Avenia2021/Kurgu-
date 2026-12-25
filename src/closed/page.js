@@ -20,14 +20,16 @@ const said = (what) => new Promise((done) => { heard = (data) => { if (what in d
 async function hand(plan, frames, things) {
   const it = new Worker('worker.js', { type: 'module' });
   let settle = () => {};
+  let [notes, told] = [0, Promise.resolve()];
   const ask = (what) => new Promise((done) => { settle = done; it.postMessage(what); });
-  it.onmessage = ({ data }) => { if (data?.error) wrong(data.error, data.error.at); else settle(data); };
+  it.onmessage = ({ data }) => { if (data?.error) wrong(data.error, data.error.at); else if (data?.over) { if (notes++ < 5) told = post('over', JSON.stringify(data.over)); } else settle(data); };
   it.onerror = (e) => { e.preventDefault(); wrong({ message: e.message || 'the drawing broke off' }, 'load'); };
   await ask({ plan, things });
   let before = null;
   for (const f of frames) {
     const data = await ask(f);
     await before;
+    await told;
     before = post(`frame/${f}`, data);
     before.catch(() => {});
   }

@@ -217,7 +217,7 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
   what is behind; look at it once small, and if you have to search, make the light larger and not the grain.
 - Move with easing, never evenly, and let nothing be quite still: a breath, a shadow, grain. Give things weight and shadow; flat boxes with
   text look like a slide.
-- Words on a thing (a sign, a paper, a screen) are written with k.say and its box, never by eye: they stay inside its edges with room around them.
+- Words on a thing (a sign, a paper, a screen) are written with k.say and its box, never by eye: they stay inside its edges with room around them. When kurgu says that words run over the edge, write those with a box.
 - Look at the moments of a scene before you make the whole of it, and look closely: does anything overlap, stand crooked, reach out of the
   picture; can the words be read on a phone?
 - What is seen and what is heard belong to the same second. Take real sounds out of the recordings where there are some.

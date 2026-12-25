@@ -263,6 +263,7 @@ function overSquares(data, w) {
 
 // times: like everywhere, 1.5 or 45f.
 // knobs: other values for its settings, which are only tried.
+const beside = ({ over }) => (over.length ? [`  words run over the edge of what they stand on: ${over.map((t) => `"${t}"`).join(', ')}; on a sign or a paper write them with k.say and its box. If they are meant to stand in front of it, leave them`] : []);
 export async function look(dir, given, { times, w, signal, knobs: tried } = {}) {
   const p = openProject(dir);
   const name = checkName(p, given);
@@ -289,7 +290,7 @@ export async function look(dir, given, { times, w, signal, knobs: tried } = {}) 
     const { file } = await deliver(p, 'look', `${name}-drawn-${mark(code, frames, is)}.jpg`, { types: ['.jpg'] }, (out) => drawSheet(p, {
       input: ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${r.w}x${r.h}`, '-r', '1', '-i', raw], cells: frames.map((f) => ({ label: `${(f / fps).toFixed(2)}` })), fps, layout, out,
     }));
-    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${isStill ? 'the picture as it goes out' : times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`] };
+    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${isStill ? 'the picture as it goes out' : times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`, ...beside(r)] };
   } finally { rmSync(raw, { force: true }); }
 }
 
@@ -377,6 +378,7 @@ async function makeNow(dir, given, { progress, signal }) {
     await writer?.end();
     writer = null;
     const ending = !r.pictures ? 'wav' : r.clear ? 'mov' : 'mp4';
+    lines.push(...beside(r));
     let peak = 0;
     if (r.sound) {
       const v = new Float32Array(r.sound.buffer.slice(r.sound.byteOffset, r.sound.byteOffset + r.sound.length));

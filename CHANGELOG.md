@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.33.0 (2026-12-26)
+
+- **Taşan yazı söylenir:** Çizimde bir kâğıdın ya da tabelanın kenarından taşan yazıyı Kurgu ölçer ve çizene adıyla söyler (`k.say`, `k.cut`). Gözle yazınca yapay zekâlar bunu fark etmiyordu.
+
 ## 2.32.0 (2026-12-26)
 
 - **Çizimlerde hazır el:** Uzanır, gösterir, iki parmağıyla tutar, kavrar; açılıp kapanır, tuttuğu şey onunla gider, kolu hep karenin dışından gelir (`k.hand`). Yapay zekâ onu yalnız yerine koyar; her filmde sıfırdan çizince oyuncak ya da tahta gibi duruyordu.

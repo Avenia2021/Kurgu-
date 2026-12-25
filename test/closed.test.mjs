@@ -133,11 +133,17 @@ export async function sound() { ${tries('sound')} await ways.page(); }`);
   });
 
   // What the page tells kurgu, only the page itself may tell.
+  test('it can say little about its words: a few, short, on one line', async () => {
+    const r = await draws(`export const film = { seconds: 1 };
+export function draw(x, t, k) { for (let i = 0; i < 40; i++) postMessage({ over: ['söz ' + i + '\\n\\u0007"error: ' + 'a'.repeat(300), { b: 1 }] }); postMessage({ over: 7 }); }`, { frames: [0, 1] });
+    assert.ok(r.over.length > 0 && r.over.length <= 6, String(r.over.length));
+    for (const text of r.over) { assert.ok(text.length <= 60); assert.doesNotMatch(text, /[\p{C}"]/u); }
+  });
   test('it cannot speak to kurgu itself, keep anything on the disk, or have others work for it', async () => {
     let begun = 0;
     const tries = `const out = [];
   const home = self.location.href.replace(/[^/]*$/, '');
-  for (const door of ['film', 'frame/1', 'sound', 'end', 'wrong']) try { await fetch(home + door, { method: 'POST', body: '{"film":{"seconds":1},"draw":true}' }); out.push(door); } catch {}
+  for (const door of ['film', 'frame/1', 'sound', 'end', 'over', 'wrong']) try { await fetch(home + door, { method: 'POST', body: '{"film":{"seconds":1},"draw":true}' }); out.push(door); } catch {}
   for (const [name, f] of Object.entries({ database: () => new Promise((ok, no) => { const r = indexedDB.open('x'); r.onsuccess = ok; r.onerror = no; }), cache: () => caches.open('x'), files: () => navigator.storage.getDirectory(), worker: () => { new Worker(home + 'worker.js', { type: 'module' }); } })) try { await f(); out.push(name); } catch {}
   if (out.length) throw new Error('it could use ' + out.join(', '));`;
     const r = await draws(film(`export async function setup() { ${tries} }\nexport function draw() {}\nexport async function sound() { ${tries} }`), { begin: async () => { begun++; } });

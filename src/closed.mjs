@@ -95,7 +95,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
   const folder = mkdtempSync(join(tmpdir(), `${HOME}${process.pid}-`));
   inUse.add(basename(folder));
   const token = randomBytes(24).toString('hex');
-  const result = { w: size[0], h: size[1], seconds: null, clear: false, pictures: false, sound: null };
+  const result = { w: size[0], h: size[1], seconds: null, clear: false, pictures: false, sound: null, over: [] };
   let [child, server, over, home] = [null, null, null, null];
   try {
     await checkWriting(folder, code);
@@ -138,6 +138,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
       for await (const d of req) { n += d.length; if (n > most) throw new UserError('the code sent more than was asked for'); parts.push(d); }
       return Buffer.concat(parts, n);
     };
+    let notes = 0;
     const doors = {
       async film(req) {
         if (asks) throw new UserError('the code told twice what it is');
@@ -193,6 +194,15 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         const { length } = result.sound = await read(req, Math.round(result.seconds * SOUND_RATE) * 8);
         if (length !== Math.round(result.seconds * SOUND_RATE) * 8) throw new UserError('the code sent a sound of another length');
         asks = 'nothing';
+      },
+      // What the words say comes from the code: a few of them, short and on one line.
+      async over(req) {
+        if (++notes > 20) throw new UserError('the code sent more than was asked for');
+        const said = JSON.parse(await read(req, 1e4));
+        for (const text of Array.isArray(said) ? said : []) {
+          const line = String(text).replace(/[\p{C}\s"]+/gu, ' ').trim().slice(0, 60);
+          if (line && result.over.length < 6 && !result.over.includes(line)) result.over.push(line);
+        }
       },
       // Music is computed in one go; as long as it gets on, kurgu's page says so (page.js).
       async going(req) { await read(req, 100); },

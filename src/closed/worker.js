@@ -10,6 +10,7 @@ for (const name of ['storage', 'storageBuckets', 'webkitTemporaryStorage']) dele
 
 let draw = null;
 let at = 'load';
+let over = []; // words that run over the edge of what they stand on
 async function begin({ plan, things }) {
   const { w, h, clear } = plan;
   standStill();
@@ -18,7 +19,7 @@ async function begin({ plan, things }) {
   const canvas = new OffscreenCanvas(w, h);
   const x = canvas.getContext('2d', { alpha: clear, willReadFrequently: true });
   const { drawer, settled } = piecesOf(plan, things);
-  Object.assign(kit, craft(kit), { piece: drawer(plan.uses, kit, x) });
+  Object.assign(kit, craft(kit, (text) => { over.push(text.slice(0, 80)); }), { piece: drawer(plan.uses, kit, x) });
   anew(0);
   at = 'setup';
   await settled(() => film.setup?.(kit));
@@ -29,6 +30,7 @@ async function begin({ plan, things }) {
       anew(f);
       await film.draw(x, kit.t, kit);
     });
+    if (over.length) { tell({ over }); over = []; }
     const { buffer } = x.getImageData(0, 0, w, h).data;
     tell(buffer, [buffer]);
   };

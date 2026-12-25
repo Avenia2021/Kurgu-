@@ -341,6 +341,30 @@ export function draw(x, t, k) {
     await write(dir, 'kim', 'export const film = { seconds: 1 }; export function draw(x, t, k) { k.figure(x, { shape: "kedi" }); }');
     await refused(look(dir, 'kim', { times: ['0'] }), /no shape "kedi" \(loaf, round/);
   });
+  // Whoever writes by eye does not see that the words stand half beside the paper; kurgu does.
+  test('words that run over the edge of what they stand on are named, others are not', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'tasan', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  k.paper(x, '#7fa3b0');
+  k.cut(x, (p) => p.rect(0, 120, 320, 60), '#303b45');
+  x.save(); x.translate(20, 0); x.rotate(0.05);
+  k.cut(x, (p) => p.rect(110, 20, 60, 90), '#f3e9cf');
+  if (t > 0.5) k.say(x, 'sıcak ekmek kokusu', { at: [0.4375, 0.4], size: 0.05 });
+  k.say(x, 'KAYIP', { at: [0.4375, 0.2], size: 0.08 });
+  k.say(x, 'En son görüldüğü yer', { box: [110, 85, 60, 20], size: 0.2 });
+  x.restore();
+  k.say(x, 'yerde duran uzun bir yazı', { at: [0.5, 0.85], size: 0.06 });
+  k.say(x, 'boşlukta', { at: [0.12, 0.3], size: 0.06 });
+}`);
+    const all = async (fn) => (await fn).lines.join('\n');
+    const seen = await all(look(dir, 'tasan', { times: ['0', '0.8'] }));
+    assert.match(seen, /over the edge[^\n]*"sıcak ekmek kokusu"/);
+    for (const fine of ['KAYIP', 'En son', 'yerde', 'boşlukta']) assert.ok(!seen.includes(fine), fine);
+    assert.doesNotMatch(await all(look(dir, 'tasan', { times: ['0'] })), /over the edge/);
+    assert.match(await all(make(dir, 'tasan')), /over the edge[^\n]*"sıcak ekmek kokusu"/);
+  });
   // What it holds is where it was asked for, and its arm never ends in the middle of the picture.
   test('a hand holds a thing where it should be, and its arm comes from outside', async () => {
     const dir = await project('say.mp4');
