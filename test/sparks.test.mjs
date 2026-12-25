@@ -1,0 +1,19 @@
+// How new ideas are asked for.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { gather, historyOf } from '../src/sparks.mjs';
+
+const idea = (title, more) => ({ title, style: 'mizahi', line: 'x', seconds: 15, state: 'new', by: 'claude', ...more });
+const lots = (text) => text.split('\n').filter((l) => l.startsWith('   - '));
+
+test('each time others are drawn, none of them twice', () => {
+  const sets = Array.from({ length: 8 }, () => lots(gather(3, [])).join('\n'));
+  assert.equal(new Set(sets).size, 8);
+  for (const s of sets) for (const at of [0, 1, 2]) { const parts = s.split('\n').map((l) => l.split(' / ')[at]); assert.equal(parts.length, 6); assert.equal(new Set(parts).size, 6); }
+});
+test('what became of the ideas before is told, and nothing when there are none', () => {
+  assert.doesNotMatch(gather(3, []), /What there is already/);
+  assert.deepEqual(historyOf([idea('A', { state: 'dropped' }), idea('B', { state: 'done', approvedAt: 'x', files: [{}], asked: ['sonu kısa'] }), idea('C', { state: 'done', by: 'loop', approvedAt: 'x', files: [{}] }), idea('D')]), [
+    '- A: mizahi; x (15s; thrown away by the user)', '- B: mizahi; x (15s; chosen by the user; they wanted changed: sonu kısa)', '- C: mizahi; x (15s; made)', '- D: mizahi; x (15s; left lying)']);
+  assert.match(gather(3, [idea('A')]), /What there is already[\s\S]*- A: /);
+});

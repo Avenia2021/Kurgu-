@@ -1,0 +1,440 @@
+// Scenes and music that are written as code, and become sources of the project.
+import test, { describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { findBrowser } from '../src/closed.mjs';
+import { drawings, formatDrawings, like, look, make, swap, write } from '../src/drawing.mjs';
+import { edit } from '../src/edit.mjs';
+import { UserError } from '../src/errors.mjs';
+import { ffmpegNow } from '../src/ff.mjs';
+import { ingestFile } from '../src/ingest.mjs';
+import { toContent } from '../src/app/tool.mjs';
+import { unknown } from '../src/studio.mjs';
+import { tidy } from '../src/cache.mjs';
+import { openProject } from '../src/project.mjs';
+import { removeSource } from '../src/remove.mjs';
+import { tempDir } from './helpers.mjs';
+
+const ROOT = join(import.meta.dirname, '..');
+
+const skip = !findBrowser() && 'no Edge or Chrome';
+const RED = 'export const film = { seconds: 1 };\nexport function draw(x, t, k) { x.fillStyle = "#c83214"; x.fillRect(0, 0, k.w, k.h); }';
+const dot = (dir, file, at, x, y) => [...ffmpegNow(['-i', join(dir, file), '-vf', `select=eq(n\\,${at}),scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgba,crop=1:1:${x}:${y}:exact=1`, '-frames:v', '1', '-f', 'rawvideo', '-'])];
+const near = (a, b, by = 4) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= by), `${a} is not ${b}`);
+const refused = (work, like) => assert.rejects(work, (e) => (e instanceof UserError && like.test(e.message)) || assert.fail(e.stack));
+const project = async (...names) => { const dir = tempDir(names); for (const n of names) await ingestFile(dir, join(dir, n)); return dir; };
+
+describe('a drawing', { concurrency: 3, skip }, () => {
+  test('becomes a source with the right colours, length and place', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'sahne', RED);
+    // In the window Claude sees the picture itself.
+    const seen = toContent({ code: 0, lines: (await look(dir, 'sahne', { times: [0, 0.5] })).lines }, dir);
+    assert.deepEqual(seen.content.map((c) => c.type), ['image', 'text']);
+    assert.equal(drawings(openProject(dir))[0].state, 'not made');
+    const r = await make(dir, 'sahne');
+    assert.match(r.lines.join('\n'), /sahne {2}1\.00s {2}320x180/);
+    const p = openProject(dir);
+    assert.deepEqual([p.sources.sahne.path, p.sources.sahne.dur, p.sources.sahne.w, p.sources.sahne.fps], ['cizim/sahne.mp4', 1, 320, p.state.canvas.fps]);
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [200, 50, 20, 255]);
+    await edit(dir, 'add sahne 0-1');
+    // It is nothing that was filmed, so nobody has to get to know it.
+    assert.deepEqual(unknown(p, {}), ['say']);
+  });
+
+  test('is made for another shape too, and the first stays as it is', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'sahne', RED);
+    await make(dir, 'sahne');
+    await like(dir, 'sahne_dik', 'sahne', '180x320');
+    assert.match((await look(dir, 'sahne_dik', { times: [0] })).lines[0], /180x320/);
+    await make(dir, 'sahne_dik');
+    // Another change of the first is taken over by saying it once more; the size stays.
+    await swap(dir, 'sahne', '#c83214', '#1432c8');
+    await like(dir, 'sahne_dik', 'sahne');
+    assert.deepEqual(drawings(openProject(dir)).map((d) => [d.name, d.state]), [['sahne', 'changed'], ['sahne_dik', 'changed']]);
+    await make(dir, 'sahne_dik');
+    near(dot(dir, 'cizim/sahne_dik.mp4', 3, 100, 100), [20, 50, 200, 255]);
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [200, 50, 20, 255]);
+    const { sources } = openProject(dir);
+    assert.deepEqual([sources.sahne.w, sources.sahne.h, sources.sahne_dik.w, sources.sahne_dik.h], [320, 180, 180, 320]);
+    // A size that the code itself has gives way, too.
+    await write(dir, 'kare', RED.replace('seconds: 1', 'seconds: 1, size: [100, 100]'));
+    await like(dir, 'kare_en', 'kare', '200x100');
+    assert.match((await look(dir, 'kare_en', { times: [0] })).lines[0], /200x100/);
+    await refused(() => like(dir, 'x', 'yok', '100x100'), /no drawing "yok"/);
+    await refused(() => like(dir, 'x', 'sahne', 'dik'), /size/);
+    await refused(() => like(dir, 'sahne', 'sahne', '100x100'), /another name/);
+  });
+
+  test('that is changed is made anew under its clips', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'sahne', RED);
+    await make(dir, 'sahne');
+    await edit(dir, "add sahne 0.2-0.8; add say 0-1; text 'Merhaba' 0-1");
+    await swap(dir, 'sahne', '#c83214', '#1432c8');
+    await refused(() => swap(dir, 'sahne', '#c83214', 'x'), /is not in the code/);
+    await refused(() => swap(dir, 'sahne', 'k', 'x'), /times in the code/);
+    assert.equal(drawings(openProject(dir))[0].state, 'changed');
+    assert.match(formatDrawings(openProject(dir)).join('\n'), /sahne.*changed since it was made/);
+    await make(dir, 'sahne');
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [20, 50, 200, 255]);
+    const p = openProject(dir);
+    assert.deepEqual(p.state.clips.map((c) => [c.src, c.out - c.in]), [['sahne', Math.round(0.6 * p.state.canvas.fps)], ['say', p.state.canvas.fps]]);
+    // The same once more is no work.
+    assert.match((await make(dir, 'sahne')).lines.join('\n'), /made already/);
+  });
+
+  test('can be see-through, have a size of its own, use photos and sounds of the project, and be music alone', async () => {
+    const dir = await project('say.mp4', 'foto.jpg', 'muzik.mp3');
+    await write(dir, 'ust', 'export const film = { seconds: 0.5, clear: true, size: [200, 100] };\nexport const uses = { f: "foto", kare: "say 1", s: "muzik 0-0.5 sound" };\nexport function draw(x, t, k) { x.drawImage(k.uses.f, 0, 0, 50, 50); x.drawImage(k.uses.kare, 100, 0, 50, 50); }\nexport function sound(a, k) { const s = a.createBufferSource(); s.buffer = k.uses.s; s.connect(a.destination); s.start(); }');
+    await make(dir, 'ust');
+    const p = openProject(dir);
+    assert.deepEqual([p.sources.ust.path, p.sources.ust.w, p.sources.ust.audio], ['cizim/ust.mov', 200, true]);
+    assert.equal(dot(dir, 'cizim/ust.mov', 2, 80, 80)[3], 0);
+    assert.equal(dot(dir, 'cizim/ust.mov', 2, 20, 20)[3], 255);
+    await write(dir, 'melodi', 'export const film = { seconds: 2 };\nexport function sound(a) { const o = a.createOscillator(); const g = a.createGain(); g.gain.value = 4; o.connect(g); g.connect(a.destination); o.start(); }');
+    const r = await make(dir, 'melodi');
+    assert.match(r.lines.join('\n'), /too loud.*taken down/);
+    assert.deepEqual([openProject(dir).sources.melodi.path, openProject(dir).sources.melodi.kind], ['cizim/melodi.wav', 'audio']);
+    await edit(dir, 'add say 0-2; music melodi');
+    await write(dir, 'yok', 'export const film = { seconds: 1 };\nexport const uses = { f: "nerede" };\nexport function draw() {}');
+    await refused(() => make(dir, 'yok'), /nerede/);
+  });
+
+  // Five seconds of a real one with fine grain over it took up a gigabyte.
+  test('that is see-through and has grain is not huge, and loses nothing', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'gren', `export const film = { seconds: 1, clear: true };
+let tile;
+export function setup(k) {
+  tile = new OffscreenCanvas(64, 64);
+  const g = tile.getContext('2d'), d = g.createImageData(64, 64);
+  for (let i = 0; i < 4096; i++) d.data.set([k.rnd(i) * 255, k.rnd(i + 5000) * 255, k.rnd(i + 9000) * 255, 128], i * 4);
+  g.putImageData(d, 0, 0);
+}
+export function draw(x, t, k) {
+  const n = Math.round(t * 30) * 7 % 64;
+  x.translate(-n, 0); x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, k.w + 64, k.h); x.translate(n, 0);
+  x.fillStyle = '#c83214'; x.fillRect(Math.round(t * 100), 20, 60, 60); }`);
+    await make(dir, 'gren');
+    const file = join(dir, 'cizim', 'gren.mov');
+    const pixels = ffmpegNow(['-i', file, '-pix_fmt', 'rgba', '-f', 'rawvideo', '-']);
+    assert.equal(pixels.length, 320 * 180 * 4 * 30);
+    assert.ok(statSync(file).size < pixels.length / 4, `${statSync(file).size} bytes for ${pixels.length} of pictures`);
+    const at = (f, x, y) => [...pixels.subarray((f * 320 * 180 + y * 320 + x) * 4).subarray(0, 4)];
+    assert.deepEqual(at(0, 30, 40), [200, 50, 20, 255]);
+    assert.deepEqual(at(0, 200, 100), at(1, 200 - 7, 100));
+    assert.equal(at(0, 200, 100)[3], 128);
+  });
+  test('never takes the place of anything that is not a drawing', async () => {
+    const dir = await project('say.mp4');
+    await refused(() => write(dir, 'say', RED), /"say" is/);
+    for (const name of ['../x', 'a b', 'a/b', '1a', '', 'con']) await refused(() => write(dir, name, RED), /name/);
+    await write(dir, 'sahne', RED);
+    writeFileSync(join(dir, 'cizim', 'sahne.mp4'), 'mine');
+    await refused(() => make(dir, 'sahne'), /not made by kurgu/);
+    assert.equal(readFileSync(join(dir, 'cizim', 'sahne.mp4'), 'utf8'), 'mine');
+    writeFileSync(join(dir, 'cizim', 'elle.js'), 'mine');
+    await refused(() => write(dir, 'elle', RED), /not written by kurgu/);
+    await refused(() => make(dir, 'olmayan'), /no drawing "olmayan"/);
+    assert.equal(existsSync(join(dir, 'cizim', 'olmayan.js')), false);
+  });
+});
+
+describe('a drawing that is in use', { concurrency: 3, skip }, () => {
+  const SMALL = 'export const film = { seconds: 0.4 };\nexport function draw(x, t, k) { x.fillStyle = "#c83214"; x.fillRect(0, 0, k.w, k.h); }';
+  const state = (dir, name) => drawings(openProject(dir)).find((d) => d.name === name).state;
+
+  test('is listed whether it is made or not', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    assert.match(formatDrawings(openProject(dir)).join('\n'), /^sahne {2}not made yet: kurgu draw sahne make$/);
+  });
+
+  // What the whole drawing would be thrown away for in the end is said before it begins.
+  test('has a name that can be a source, or is refused at once', async () => {
+    const dir = await project('say.mp4');
+    await refused(() => write(dir, 'start', SMALL), /"start" is a word of kurgu/);
+    for (const name of ['kagit_masal_orman_sahnesi_dik', 'c1', 'Say', 'constructor']) await refused(() => write(dir, name, SMALL), /name/);
+    assert.equal(existsSync(join(dir, 'cizim')) && readdirSync(join(dir, 'cizim')).length > 0, false);
+    await write(dir, 'Sahne', SMALL);
+    assert.deepEqual(readdirSync(join(dir, 'cizim')), ['sahne.js']);
+    assert.match((await look(dir, 'SAHNE', { times: [0] })).lines[0], /^sahne /);
+    await make(dir, 'Sahne');
+    assert.equal(state(dir, 'sahne'), 'made');
+  });
+
+  test('is made anew when it was taken out of the project', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    await make(dir, 'sahne');
+    await removeSource(dir, 'sahne');
+    assert.equal(openProject(dir).sources.sahne, undefined);
+    await swap(dir, 'sahne', '#c83214', '#1432c8');
+    await make(dir, 'sahne');
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [20, 50, 200, 255]);
+    assert.equal(openProject(dir).sources.sahne.path, 'cizim/sahne.mp4');
+  });
+
+  test('is made anew when the canvas or a photo in it has changed, and only then', async () => {
+    const dir = await project('say.mp4', 'foto.jpg');
+    await edit(dir, 'canvas 320x180');
+    // The word size alone says nothing about the size of the film.
+    await write(dir, 'sahne', `${SMALL.replace('x.fillRect', 'const dots = { size: 3 }; x.fillRect')}\nexport const uses = { f: 'foto' };`);
+    await make(dir, 'sahne');
+    assert.equal(state(dir, 'sahne'), 'made');
+    await edit(dir, 'photo foto light=-60');
+    assert.equal(state(dir, 'sahne'), 'changed');
+    assert.doesNotMatch((await make(dir, 'sahne')).lines.join('\n'), /made already/);
+    assert.equal(state(dir, 'sahne'), 'made');
+    await edit(dir, 'canvas 180x320');
+    assert.equal(state(dir, 'sahne'), 'changed');
+    await make(dir, 'sahne');
+    assert.equal(openProject(dir).sources.sahne.w, 180);
+    await write(dir, 'kare', SMALL.replace('seconds: 0.4', 'seconds: 0.4, size: [100, 100]'));
+    await make(dir, 'kare');
+    await edit(dir, 'canvas 320x180');
+    assert.equal(state(dir, 'kare'), 'made');
+    // Another photo in the place of the first.
+    ffmpegNow(['-f', 'lavfi', '-i', 'color=c=blue:s=64x64', '-frames:v', '1', '-y', join(dir, 'foto.jpg')]);
+    assert.equal(state(dir, 'sahne'), 'changed');
+  });
+
+  test('forgets none of many that are written at once, and nothing that somebody changed by hand', async () => {
+    const dir = await project('say.mp4');
+    const names = Array.from({ length: 24 }, (_, i) => `sahne${i}`);
+    await Promise.all(names.map((n) => write(dir, n, SMALL)));
+    assert.equal(Object.keys(JSON.parse(readFileSync(openProject(dir).at('drawn.json'), 'utf8'))).length, 24);
+    const file = join(dir, 'cizim', 'sahne0.js');
+    const mine = SMALL.replace('#c83214', '#0a0b0c');
+    writeFileSync(file, mine);
+    await refused(() => write(dir, 'sahne0', SMALL), /changed.*not by kurgu/);
+    assert.equal(readFileSync(file, 'utf8'), mine);
+    // The same words, or a change of a part of them, lose nothing.
+    await write(dir, 'sahne0', mine);
+    writeFileSync(file, `${mine}\n`);
+    await swap(dir, 'sahne0', '#0a0b0c', '#111111');
+    assert.match(readFileSync(file, 'utf8'), /#111111/);
+    // Several changes at once are all made.
+    const parts = Array.from({ length: 6 }, (_, i) => i);
+    await write(dir, 'cok', `${SMALL}\n// ${parts.map((i) => `old${i}`).join(' ')}`);
+    await Promise.all(parts.map((i) => swap(dir, 'cok', `old${i}`, `new${i}`)));
+    assert.match(readFileSync(join(dir, 'cizim', 'cok.js'), 'utf8'), /new0 new1 new2 new3 new4 new5/);
+  });
+
+  // Somebody may put a file there; it is listed under the name it can be made with, or not at all.
+  test('that was put there by hand is listed by the name it has', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    writeFileSync(join(dir, 'cizim', 'Elle.js'), SMALL);
+    writeFileSync(join(dir, 'cizim', 'bu_ad_bir_kaynak_icin_fazla_uzun.js'), SMALL);
+    await make(dir, 'elle');
+    assert.deepEqual(drawings(openProject(dir)).map((d) => [d.name, d.state]), [['elle', 'made'], ['sahne', 'not made']]);
+  });
+
+  test('keeps its film when the new one would not fit where it is used', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    await make(dir, 'sahne');
+    await edit(dir, 'add sahne 0-0.4');
+    await write(dir, 'sahne', 'export const film = { seconds: 1 };\nexport function sound() {}');
+    const before = readFileSync(join(dir, 'cizim', 'sahne.mp4'));
+    await refused(() => make(dir, 'sahne'), /no picture any more, but c1/);
+    assert.ok(before.equals(readFileSync(join(dir, 'cizim', 'sahne.mp4'))));
+    // Also where only something made of it is shown.
+    await edit(dir, 'reverse c1');
+    await refused(() => make(dir, 'sahne'), /no picture any more, but c1/);
+    assert.ok(before.equals(readFileSync(join(dir, 'cizim', 'sahne.mp4'))));
+    await edit(dir, 'clear; add sahne 0-0.4');
+    // Shorter than the clip that shows it: that is told.
+    await write(dir, 'sahne', SMALL.replace('0.4', '0.2'));
+    assert.match((await make(dir, 'sahne')).lines.join('\n'), /c\d+ .*0\.40s.*0\.20s/);
+  });
+
+  test('says before it begins that its film is open elsewhere', { skip: process.platform !== 'win32' && 'only Windows holds files' }, async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    await make(dir, 'sahne');
+    await swap(dir, 'sahne', '#c83214', '#1432c8');
+    // Another program that reads it and lets nobody write.
+    const other = execFile('powershell.exe', ['-NoProfile', '-Command', "$f = [IO.File]::Open($env:FILM, 'Open', 'Read', 'Read'); 'open'; [void][Console]::In.ReadLine(); $f.Close()"], { env: { ...process.env, FILM: join(dir, 'cizim', 'sahne.mp4') }, windowsHide: true });
+    await new Promise((done) => { other.stdout.once('data', done); });
+    const begun = [];
+    await refused(() => make(dir, 'sahne', { progress: (v) => begun.push(v) }), /open in another program/);
+    assert.deepEqual(begun, []);
+    const closed = new Promise((done) => { other.once('exit', done); });
+    other.stdin.end('\n');
+    await closed;
+    await make(dir, 'sahne');
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [20, 50, 200, 255]);
+  });
+
+  test('names moments like everything else, and says what it cannot use', async () => {
+    const dir = await project('say.mp4');
+    const { fps } = openProject(dir).state.canvas ?? { fps: 30 };
+    await write(dir, 'sahne', SMALL.replace('0.4', '2'));
+    const { lines } = await look(dir, 'sahne', { times: ['15f', '1.0'] });
+    assert.match(lines.at(-1), /the moments asked for/);
+    assert.deepEqual((await look(dir, 'sahne', { times: ['15f'] })).frames, [15]);
+    assert.deepEqual((await look(dir, 'sahne', { times: ['1.0'] })).frames, [fps]);
+    await write(dir, 'yok', `${SMALL}\nexport const uses = { a: 'constructor' };`);
+    await refused(() => look(dir, 'yok'), /there is no "constructor" here/);
+  });
+
+  test('that was broken off leaves nothing for good', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sahne', SMALL);
+    await make(dir, 'sahne');
+    const p = openProject(dir);
+    for (const f of ['drawn/uzun.99999999.p.mp4', 'draw.99999999.raw', 'draw-0.99999999.png']) writeFileSync(p.at(f), 'x');
+    tidy(p.cache);
+    assert.deepEqual(readdirSync(p.at('drawn')), []);
+    assert.deepEqual(readdirSync(p.cache).filter((f) => f.startsWith('draw')), ['drawn', 'drawn.json']);
+  });
+});
+
+describe('ready pieces', { concurrency: 2, skip }, () => {
+  // Words in the colour of the ground they stand on can still be read, and lie inside the frame wherever they were put.
+  test('words can be read on any ground and stay inside, shapes throw a shadow', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'yazi', `export const film = { seconds: 1 };
+let box;
+export function draw(x, t, k) {
+  k.paper(x, '#14233b', { grain: 0 });
+  k.cut(x, (p) => p.rect(40, 100, 60, 40), '#e87932', { grain: 0 });
+  k.eyes(x, 70, 120, 5, { mood: 'wide' });
+  box = k.say(x, 'KAZANDIN şimdi çok uzun bir cümle geliyor', { at: [1.2, -0.3], colour: '#14233b', size: 0.2 });
+  if (box.x < 0 || box.y < 0 || box.x + box.w > k.w || box.y + box.h > k.h) throw new Error('outside');
+  const d = x.getImageData(box.x, box.y, box.w, box.h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200) n++;
+  if (n < 0.05 * d.length / 4) throw new Error('cannot be read');
+  const dark = x.getImageData(70, 143, 1, 1).data; const far = x.getImageData(160, 160, 1, 1).data; if (dark[2] >= far[2]) throw new Error('no shadow');
+  const h = k.hop(0.5, 0, 1); if (Math.abs(h.up - 1) > 0.01 || k.hop(2, 0, 1).up !== 0) throw new Error('hop');
+  k.finish(x);
+}`);
+    const { lines } = await look(dir, 'yazi', { times: ['0', '0.5'] });
+    assert.match(lines[0], /yazi {2}1\.00s/);
+  });
+  // Somebody with a body, a face, arms and legs, large enough without being told so; what the shape is called wrongly is said.
+  test('a figure is large, stands on its feet and is known by its shapes', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'biri', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  for (const shape of ['loaf', 'round', 'box', 'drop', 'tall']) for (const mood of ['open', 'wide', 'happy', 'angry', 'sad', 'shut']) k.figure(x, { shape, mood, arms: 'up', walk: 0.3 });
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  const b = k.figure(x, { at: [0.5, 0.8], colour: '#c03020', shape: (p) => p.rect(-0.45, -1, 0.9, 1) });
+  const d = x.getImageData(0, 0, k.w, k.h).data; let [top, end] = [k.h, 0];
+  for (let y = 0; y < k.h; y++) for (let i = 0; i < k.w; i++) { const p = (y * k.w + i) * 4; if (d[p] > 120 && d[p + 1] < 110) { top = Math.min(top, y); end = Math.max(end, y); } }
+  if (end - top < 0.35 * k.h) throw new Error('small: ' + (end - top));
+  if (Math.abs(b.y - top) > 5 || Math.abs(b.y + b.h - 0.8 * k.h) > 2) throw new Error('elsewhere: ' + JSON.stringify([b, top, end]));
+}`);
+    await look(dir, 'biri', { times: ['0'] });
+    await write(dir, 'kim', 'export const film = { seconds: 1 }; export function draw(x, t, k) { k.figure(x, { shape: "kedi" }); }');
+    await refused(look(dir, 'kim', { times: ['0'] }), /no shape "kedi" \(loaf, round/);
+  });
+  // A picture that is only pushed about shows a black edge.
+  test('a blow shakes the picture and never opens its edge', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'sars', `export const film = { seconds: 2 };
+let moved = false;
+export function draw(x, t, k) {
+  const plain = x.getTransform();
+  k.shake(x, t, 0.5, { size: 0.08 });
+  const m = x.getTransform(); if (t < 0.5 || t > 1.4) { if (m.e !== plain.e || m.f !== plain.f || m.a !== plain.a) throw new Error('shakes at ' + t); } else if (Math.abs(m.f) > 0.5) moved = true;
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  const [a, b] = [x.getImageData(0, 0, k.w, k.h).data, k.w * k.h * 4];
+  for (let i = 0; i < b; i += 4) if (a[i] < 250 || a[i + 3] < 250) throw new Error('an edge at ' + t);
+  if (t > 1.5 && !moved) throw new Error('nothing moved');
+}`);
+    await look(dir, 'sars', { times: ['0.2', '0.5', '0.54', '0.58', '0.62', '0.7', '0.8', '1.9'] });
+  });
+  test('sounds are heard at their second, and one that is not there is named', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'sesler', `export const film = { seconds: 12 }; const all = ['hop', 'land', 'coin', 'thud', 'creak', 'crunch', 'paper', 'win', 'lose', 'meow'];
+export function sound(a, k) { all.forEach((n, i) => k.sfx(a, n, i + 0.1)); k.tune(a, 'C4 - G4:2', { from: 10.1, beat: 0.2 }); }`);
+    await make(dir, 'sesler');
+    const pcm = ffmpegNow(['-i', join(dir, 'cizim', 'sesler.wav'), '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
+    const peak = (from, to) => { let m = 0; for (let i = Math.round(from * 8000); i < to * 8000; i++) m = Math.max(m, Math.abs(pcm.readInt16LE(i * 2))); return m / 32768; };
+    for (let i = 0; i < 11; i++) { assert.ok(peak(i, i + 0.09) < 0.01, `${i} begins too early`); assert.ok(peak(i + 0.1, i + 0.9) > 0.05, `${i} is not heard: ${peak(i + 0.1, i + 0.9)}`); }
+    await write(dir, 'yok', 'export const film = { seconds: 1 }; export function sound(a, k) { k.sfx(a, "vuu", 0); }');
+    await refused(make(dir, 'yok'), /no sound "vuu" \(hop, land/);
+  });
+});
+
+describe('the command', { concurrency: 3, skip }, () => {
+  const kurgu = (dir) => (...args) => new Promise((done) => { execFile(process.execPath, [join(ROOT, 'bin', 'kurgu.mjs'), ...args], { cwd: dir, windowsHide: true, encoding: 'utf8' }, (e, out, err) => done({ code: e?.code ?? 0, out, err })); });
+
+  test('writes a drawing and shows it, also after a change', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    const run = kurgu(dir);
+    assert.match((await run('draw')).out, /no drawing yet/);
+    const first = await run('draw', 'sahne', RED);
+    assert.equal(first.code, 0, first.err);
+    assert.match(first.out, /sahne {2}1\.00s {2}320x180[\s\S]*\.jpg/);
+    assert.match((await run('draw', 'sahne', 'swap', '#c83214', '#1432c8')).out, /\.jpg/);
+    assert.match((await run('draw', 'sahne', 'code')).out, /#1432c8/);
+    assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '-c')).out, /\.jpg/);
+    assert.match((await run('draw', 'sahne', 'swap', '-c', '#1432c8')).out, /\.jpg/);
+    assert.match((await run('draw', 'dik', 'like', 'sahne', '180x320')).out, /dik {2}1\.00s {2}180x320[\s\S]*\.jpg/);
+  });
+
+  test('a change that breaks the code is not kept, spaces do not matter, and what was broken before may be mended step by step', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    const run = kurgu(dir);
+    await run('draw', 'sahne', RED);
+    const bad = await run('draw', 'sahne', 'swap', 'export function draw(x, t, k) {', RED);
+    assert.equal(bad.code, 1);
+    assert.match(bad.err, /not kept[\s\S]*write the whole code anew/);
+    assert.equal(readFileSync(join(dir, 'cizim', 'sahne.js'), 'utf8'), RED);
+    assert.equal((await run('draw', 'sahne', 'swap', 'x.fillStyle  =\n "#c83214";', 'x.fillStyle = "#1432c8";')).code, 0);
+    assert.match(readFileSync(join(dir, 'cizim', 'sahne.js'), 'utf8'), /\{ x\.fillStyle = "#1432c8"; x\.fillRect/);
+    await run('draw', 'bozuk', RED.replace('x.fillStyle', 'yok1(); yok2(); x.fillStyle'));
+    assert.match((await run('draw', 'bozuk', 'swap', 'yok1();', '')).err, /yok2/);
+    assert.equal((await run('draw', 'bozuk', 'swap', 'yok2();', '')).code, 0);
+  });
+
+  test('makes it and lists it', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    const run = kurgu(dir);
+    writeFileSync(join(dir, 'x.js'), RED);
+    assert.match((await run('draw', 'sahne', '-f', 'x.js')).out, /\.jpg/);
+    assert.match((await run('draw', 'sahne', 'make')).out, /a source now/);
+    assert.match((await run('draw')).out, /sahne {2}1\.00s, made/);
+  });
+
+  test('says what is wrong', async () => {
+    const dir = await project('say.mp4');
+    const run = kurgu(dir);
+    const said = await Promise.all([run('draw', 'sahne', 'export const film = {'), run('draw', 'sahne', 'mak'), run('draw', 'yok'), run('draw', 'yok', 'swap', 'a')]);
+    for (const [i, like] of [/^error: the code is not right in line 1/m, /usage: kurgu draw/, /no drawing "yok"/, /usage: kurgu draw yok swap/].entries()) { assert.match(said[i].err, like); assert.equal(said[i].code, 1); }
+  });
+
+  // What is see-through lies over the clip; the clip is seen where nothing is drawn.
+  test('a see-through drawing lies over a clip', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'ust', 'export const film = { seconds: 1, clear: true };\nexport function draw(x, t, k) { x.fillStyle = "#c83214"; x.fillRect(0, 0, k.w / 2, k.h); }');
+    await make(dir, 'ust');
+    await edit(dir, 'add say 0-1; over ust 0-1 pos=center size=100');
+    const run = kurgu(dir);
+    const without = await run('look', 'say', '0.5', '--out', 'a.png');
+    const over = await run('look', 'tl', '0.5', '--out', 'b.png');
+    assert.equal(without.code + over.code, 0, without.err + over.err);
+    const right = (f) => dot(dir, f, 0, 'iw*0.9', 'ih/2');
+    near(right('b.png'), right('a.png'), 12);
+    near(dot(dir, 'b.png', 0, 'iw*0.2', 'ih/2'), [200, 50, 20, 255], 12);
+  });
+});

@@ -1,0 +1,11 @@
+{
+  "name": "kurgu",
+  "version": "2.25.0",
+  "description": "Agent-driven video editor: timeline file + ffmpeg, made for Claude Code and Antigravity",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": { "kurgu": "bin/kurgu.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

@@ -1,0 +1,4 @@
+.kurgu/
+node_modules/
+*.log
+/algi-testi/

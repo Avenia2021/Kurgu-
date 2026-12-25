@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kurgu</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/calendar.css">
+<script type="module" src="/main.js"></script>
+</head>
+<body>
+
+<main id="start" hidden>
+  <div class="mark big"></div>
+  <h1>Videoların hangi klasörde?</h1>
+  <p>Kurgu o klasörde çalışır. Videolarının kendisine dokunmaz.</p>
+  <button class="main" id="pick">Klasör seç</button>
+  <p id="notice" role="alert" hidden></p>
+  <section id="lately" hidden><h2>Son açılanlar</h2><ul></ul></section>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <div class="mark"></div><b>Kurgu</b>
+    <div id="views" role="group" aria-label="Ekran" hidden><button data-view="edit" aria-pressed="true">Çizelge</button><button data-view="studio" aria-pressed="false">Stüdyo</button><button data-view="calendar" aria-pressed="false">Takvim</button></div>
+    <button id="project" class="plain" aria-haspopup="menu" title="Başka klasör aç"><span></span></button>
+    <div id="projects" class="menu" hidden></div>
+    <button id="leavefilm" class="plain" title="Bu filmden çık, kendi videona dön" hidden>Filmden çık</button>
+    <button id="undo" class="push" title="Geri al (Ctrl+Z)">Geri al</button>
+    <button id="redo" title="Yinele (Ctrl+Y)">Yinele</button>
+    <button id="final" class="main">Son halini ver</button>
+    <form id="making" class="menu" hidden>
+      <h2>Son halini ver</h2>
+      <p>Video tam kalitede hazırlanır ve bu klasörün içindeki “Bitenler” klasörüne kaydedilir.</p>
+      <label><input type="checkbox" id="limited"> Dosya en fazla <input type="number" id="most" min="1" max="100000" value="16"> MB olsun</label>
+      <label><input type="checkbox" id="showit"> Bitince klasörünü aç</label>
+      <button class="main">Başla</button>
+    </form>
+  </header>
+
+  <section id="files" aria-label="Dosyalar">
+    <h2>Dosyalar</h2>
+    <div id="kinds" role="group" aria-label="Hangi dosyalar görünsün" hidden></div>
+    <div class="list">
+      <ul id="sources"></ul>
+      <ul id="reading"></ul>
+      <form id="found" hidden>
+        <h3></h3>
+        <button class="main">Ekle</button>
+        <button type="button" id="every" class="plain">Hepsini seç</button>
+        <ul></ul>
+      </form>
+    </div>
+    <button id="addfiles">Dosya ekle</button>
+    <div id="filemenu" class="menu" role="dialog" aria-label="Dosya" hidden></div>
+  </section>
+
+  <section id="view" aria-label="Önizleme">
+    <div id="stage">
+      <div class="picture">
+        <video class="show" playsinline preload="auto"></video><video class="show" playsinline preload="auto"></video>
+        <video class="peek" playsinline muted preload="auto"></video>
+        <canvas class="draft" hidden></canvas>
+        <div id="titles"></div>
+        <audio id="sound" preload="auto"></audio>
+        <div class="note" role="status" hidden></div>
+      </div>
+      <p class="hint" hidden></p>
+    </div>
+    <div id="player">
+      <button id="play" class="plain" aria-label="Oynat"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4.5v15l12.5-7.5z"/><path class="wait" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button>
+      <span id="now">0:00</span>
+      <input type="range" id="track" min="0" max="0" value="0" step="1" aria-label="Zaman">
+      <span id="length">0:00</span>
+      <div id="viewing" hidden><b></b><button id="retouch" hidden>Düzenle</button><button id="use">Çizelgeye ekle</button><button id="back">Kurguya dön</button></div>
+    </div>
+    <div id="made" role="status" hidden></div>
+  </section>
+
+  <aside id="side">
+  <div id="tabs" role="tablist" aria-label="Sağ taraf">
+    <button role="tab" id="chat-tab" data-tab="chat" aria-controls="chat" aria-selected="true">Claude</button>
+    <button role="tab" id="look-tab" data-tab="look" aria-controls="look" aria-selected="false">Görüntü</button>
+  </div>
+  <section id="look" role="tabpanel" aria-labelledby="look-tab" hidden></section>
+  <section id="chat" role="tabpanel" aria-labelledby="chat-tab">
+    <div class="top"><button id="code" class="plain" hidden></button><button id="neon" class="plain" title="Gerekince videoların küçük kopyaları Google'a gidiyor. Basarsan bir daha gitmez." hidden>Neon'u kapat</button><button id="fresh" class="plain" title="Yazışmayı sil, baştan başla">Yeni yazışma</button><select id="model" aria-label="Kim çalışsın" title="Seninle konuşan ve videoyu değiştiren"></select></div>
+    <div id="talk" aria-live="polite"></div>
+    <form id="ask">
+      <div id="about" hidden></div>
+      <div id="shots" hidden></div>
+      <div id="orders" role="group" aria-label="Hazır komutlar" hidden></div>
+      <textarea id="words" rows="1" placeholder="Ne değiştireyim? Komutlar için /" title="Ekran görüntüsü de yapıştırabilirsin (Ctrl+V)" aria-label="Claude'a yaz"></textarea>
+      <button id="send" class="main" aria-label="Gönder"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M12 4l7 7-1.6 1.600L13.2 8.400V20h-2.400V8.400l-4.2 4.200L5 11z"/><path class="wait" d="M7 7h10v10H7z"/></svg></button>
+    </form>
+  </section>
+  </aside>
+
+  <section id="time" aria-label="Çizelge">
+    <div class="tools">
+      <button id="split" title="Çizgiden böl (S)">Böl</button>
+      <button id="remove" title="Seçileni sil (Delete)">Sil</button>
+      <button id="title" title="Çizginin olduğu yere yazı koy">Yazı ekle</button>
+      <button id="remark" title="Çizginin olduğu yere not düş, videoda görünmez, sohbette okunur (N)">Not</button>
+      <button id="colours" title="Işık, renk, hazır görünümler, döndürme ve kırpma">Renk ve kırpma</button>
+      <label id="loud" hidden>Ses <input type="range" min="-30" max="12" step="1" value="0"><output></output><button type="button"></button></label>
+      <button id="clearer" type="button" hidden title="Boğuk ya da kısık konuşmayı açar, odanın yankısını azaltır">Konuşmayı netleştir</button>
+      <button id="evenly" type="button" hidden title="Yakındaki de uzaktaki de aynı yükseklikte duyulur. Bütün kliplerde yapılır">Sesleri eşitle</button>
+      <button id="letters" type="button" hidden title="Font, boy, renk ve arkasındaki kutu">Yazı tipi</button>
+      <label id="spot" hidden>Yeri <select><option value="top">üstte</option><option value="center">ortada</option><option value="bottom">altta</option></select></label>
+      <label id="coming" hidden>Gelişi <select><option value="off">birden</option><option value="rise">aşağıdan</option><option value="drop">yukarıdan</option><option value="left">soldan</option><option value="right">sağdan</option><option value="pop">büyüyerek</option><option value="type">harf harf</option><option value="words">kelime kelime</option></select></label>
+      <label id="going" hidden>Gidişi <select><option value="off">birden</option><option value="drop">aşağıya</option><option value="rise">yukarıya</option><option value="left">sola</option><option value="right">sağa</option><option value="pop">küçülerek</option></select></label>
+      <label class="push" title="Çizelgeyi yakınlaştır"><span>Yakınlaştır</span> <input type="range" id="zoom" aria-label="Çizelgeyi yakınlaştır" min="0" max="100" value="0"></label>
+    </div>
+    <div class="rows">
+      <div class="names"></div>
+      <div class="scroll" tabindex="-1"><div class="sheet"></div></div>
+    </div>
+  </section>
+
+  <section id="studio" aria-label="Stüdyo" hidden>
+    <nav id="ideas" aria-label="Fikirler"></nav>
+    <div id="middle"><article id="concept" hidden></article><section id="films" aria-label="Çıktılar" hidden></section></div>
+    <aside id="brain" aria-label="Fikirci">
+      <div class="top"><h2>Fikirci</h2><button id="newtalk" class="plain" title="Yazışmayı sil, baştan başla. Fikirler durur">Yeni yazışma</button><select id="ideamodel" aria-label="Stüdyoda kim çalışsın" title="Fikirleri bulan ve filmleri yapan"></select></div>
+      <div id="ideatalk" aria-live="polite"></div>
+      <form id="ideaask">
+        <div id="ideaabout" hidden></div>
+        <textarea id="ideawords" rows="1" placeholder="Nasıl bir film olsun?" aria-label="Fikirciye yaz"></textarea>
+        <button id="ideasend" class="main" aria-label="Gönder"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M12 4l7 7-1.6 1.600L13.2 8.400V20h-2.400V8.400l-4.2 4.200L5 11z"/><path class="wait" d="M7 7h10v10H7z"/></svg></button>
+      </form>
+    </aside>
+    <div id="line">
+      <div id="run" role="status"></div>
+      <button id="way" class="plain"></button>
+      <button id="tolerate" title="Sen yokken kendi kendine film yapsın">Döngüyü başlat</button>
+      <form id="looping" class="menu" hidden>
+        <h2>Döngü</h2>
+        <p>Önce sıradaki filmleri yapar, sonra kendi bulduğu fikirlerle sürdürür. Seçtiğin yapay zekânın aboneliğinden harcar; sınır dolunca bekler, açılınca devam eder. Bilgisayar açık kalsın, pencereyi kapatabilirsin. Hiçbir şeyi paylaşmaz.</p>
+        <label>Saat kaça kadar <input type="time" id="endtime" value="08:00" required></label>
+        <label>En çok <input type="number" id="count" min="1" max="100" placeholder="-"> film (boş bırakabilirsin)</label>
+        <button class="main">Başlat</button>
+      </form>
+    </div>
+  </section>
+  <section id="calendar" aria-label="Takvim" hidden>
+    <div id="days"></div>
+    <aside id="ruleside" aria-label="Kurallar ve hesaplar"></aside>
+  </section>
+</div>
+
+<div id="fonts" class="menu" role="dialog" aria-label="Yazı tipi" hidden>
+  <div class="how"><label>Boyu <input type="range" min="20" max="250" step="2"></label><label>Rengi <input type="color"></label><label><input type="checkbox" name="box"> Arkasında koyu kutu</label></div>
+  <input type="search" placeholder="Font ara" aria-label="Font ara" spellcheck="false">
+  <div class="list"></div>
+  <button id="everywhere" type="button">Bu fontu bütün yazılarda kullan</button>
+</div>
+<div id="notemenu" class="menu" role="dialog" aria-label="Not" hidden></div>
+<div id="sure" class="veil" role="alertdialog" aria-labelledby="which" aria-describedby="why" hidden><div><h1 id="which"></h1><p id="why"></p><button id="stay">Burada kal</button><button id="go" class="main">Yine de aç</button></div></div>
+<div id="gone" class="veil" hidden><div><h1>Kurgu kapandı</h1><p>Yaptıkların kayıtlı. Açmak için masaüstündeki Kurgu simgesine çift tıkla.</p></div></div>
+<dialog id="ways" aria-labelledby="waysname">
+  <h1 id="waysname">Filmler nasıl yapılsın?</h1>
+  <div>
+    <section><h2>Kapalı alan</h2><p>Çizilmiş sahneler, oyun, masal ve müzik kodla yazılır. Kod, hiçbir dosyana ve internete ulaşamayan kapalı bir yerde çalışır.</p><p>Çoğu film için yeter.</p><button class="main" data-way="closed">Kapalı alanda yapsın</button></section>
+    <section><h2>Serbest kod</h2><p>Seçtiğin yapay zekâ kendi programlarını yazıp bu bilgisayarda çalıştırır: çizilmiş sahneler, oyun, masal, kendi müziği, 3B. En değişik filmler böyle çıkar, en çok süreyi de bu alır.</p><p>Her adıma önce onun kendi güvenlik denetimi bakar ve ona yalnız kendi klasöründe çalışması söylenir. Yine de yazdığı programlar bilgisayarındaki dosyaları okuyabilir.</p><p>Çizelge ekranındaki sohbette de geçerli olur; orada yaptıkları “Cizimler” klasöründe durur.</p><button data-way="free">Evet, serbest kod kullansın</button></section>
+    <section><h2>Çizimsiz</h2><p>Yalnız senin çekimlerin, fotoğraflar, yazılar, müzik ve Kurgu'nun kendi araçları. Hiç kod çalışmaz.</p><button data-way="plain">Çizimsiz olsun</button></section>
+  </div>
+  <label><input type="checkbox" id="always"> Bundan sonra açacağım klasörlerde de böyle olsun</label>
+  <button id="noway" class="plain">Vazgeç</button>
+</dialog>
+<dialog id="firm" aria-labelledby="firmname">
+  <h1 id="firmname"></h1>
+  <div></div>
+  <label><input type="checkbox" id="everywhere-too"> Bundan sonra açacağım klasörlerde sorma</label>
+  <button id="usefirm" class="main"></button><button id="nofirm" class="plain">Vazgeç</button>
+</dialog>
+<dialog id="share" aria-labelledby="sharename"></dialog>
+<dialog id="rulesheet" aria-labelledby="rulename"></dialog>
+<dialog id="screen" aria-label="Film"><h2></h2><video controls playsinline></video><div class="row"></div></dialog>
+<dialog id="large" aria-label="Resim"><img alt=""></dialog>
+<div id="toast" role="alert" popover="manual" hidden></div>
+</body>
+</html>

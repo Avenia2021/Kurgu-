@@ -1,0 +1,185 @@
+// How one film is made, step by step, with a stand-in for Claude.
+import test, { describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openDesk } from '../src/app/desk.mjs';
+import { makeFilm } from '../src/app/maker.mjs';
+import { startServer } from '../src/app/server.mjs';
+import { findBrowser } from '../src/closed.mjs';
+import { ingestFile } from '../src/ingest.mjs';
+import { addIdeas, changeStudio, readStudio, STUDIO } from '../src/studio.mjs';
+import { tempDir } from './helpers.mjs';
+import { notes, STAND_IN } from './house.mjs';
+
+process.env.KURGU_AGY = fileURLToPath(new URL('./stand-in-agy.mjs', import.meta.url));
+const RUN = (...args) => `RUN ${JSON.stringify(args)}`;
+const CUT = `${RUN('do', 'canvas 640x360; add say 0-4')}\nSAY Film hazır`;
+
+// plan: what Claude does when it reads what; see stand-in-claude.mjs.
+async function studio(work, { plan = [], free = false, idea = {}, patience, desk = (d) => d } = {}) {
+  const [dir, home] = [tempDir(['say.mp4']), tempDir()];
+  await ingestFile(dir, join(dir, 'say.mp4'));
+  await addIdeas(dir, JSON.stringify({ title: 'Kum saati', line: 'Bir kum saati akar', seconds: 4, shapes: ['16:9'], scenes: [{ at: '0-4', see: 'sayaç', from: 'say 0-5' }], ...idea }));
+  const [log, script] = [join(home, 'log.jsonl'), join(home, 'plan.json')];
+  const again = (p) => writeFileSync(script, JSON.stringify(p));
+  again(plan);
+  const server = await startServer({ page: home, post: () => {}, media: () => null, enter: () => () => {} });
+  const guides = {};
+  for (const role of ['maker', 'critic']) { guides[role] = join(home, `${role}.md`); writeFileSync(guides[role], role); }
+  const claude = { program: STAND_IN, tool: server.tool, model: () => 'opus', free: () => free, guides, env: { STAND_IN_LOG: log, STAND_IN_PLAN: script } };
+  const told = [];
+  const make = (signal = new AbortController().signal) => makeFilm(dir, 'f1', { claude, signal, patience, tell: (x) => { told.push(x); told.on?.(x); }, openDesk: async (at, more) => desk(await openDesk(at, { ...more, alone: true, claude: { ...claude, cwd: at, guide: guides.maker } })) });
+  const idea1 = () => readStudio(dir).ideas[0];
+  try { await work({ dir, make, told, again, idea: idea1, sent: () => (existsSync(log) ? notes(log).filter((n) => n.text) : []), started: () => notes(log).filter((n) => n.argv), results: () => notes(log).filter((n) => n.result).map((n) => n.result) }); } finally { await server.close(); }
+}
+const steps = (told) => told.map((t) => t.step).filter((s, i, a) => s !== a[i - 1]);
+
+const DRAWN = 'export const film = { seconds: 4 };\nexport function draw(x, t, k) { x.fillStyle = "red"; x.fillRect(0, 0, k.w, k.h); }';
+describe('a film', () => {
+  test('is made, looked at by somebody else, mended and finished', () => studio(async ({ dir, make, told, sent, started, idea, results }) => {
+    const files = await make();
+    assert.deepEqual(files.map((f) => f.name), ['Bitenler/Kum saati/Kum saati_yatay.mp4']);
+    assert.ok(existsSync(join(dir, files[0].name)));
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'critic', 'render', 'done']);
+    const [make1, critic, mend] = sent().map((n) => n.text);
+    assert.match(make1, /about 4 seconds.*16:9[\s\S]*f1 {2}making {2}Kum saati[\s\S]*say 0-5/);
+    assert.doesNotMatch(make1, /^\[window/);
+    assert.match(make1, /as 16:9 and nothing else/); // a cut nobody asked for cost six minutes
+    assert.match(mend, /The first two seconds are empty/);
+    // The one who looks is another one, sees none of the talk, and cannot change the film.
+    const [maker, other] = started().map((n) => n.argv);
+    assert.equal(started().length, 2);
+    assert.match(maker[maker.indexOf('--system-prompt-file') + 1], /maker\.md$/);
+    assert.match(other[other.indexOf('--system-prompt-file') + 1], /critic\.md$/);
+    assert.ok(!other.includes('--resume'));
+    assert.doesNotMatch(critic, /Film hazır/);
+    // Both begin with what they would look up first; the one who looks has seen the film already.
+    assert.match(make1, /== know\n[\s\S]*say[\s\S]*== sources\n[\s\S]*say/);
+    assert.match(critic, /== show\n[\s\S]*c1[\s\S]*== review\n[\s\S]*== look tl/);
+    assert.ok(sent()[1].pictures.length >= 1);
+    assert.equal(sent()[0].pictures, undefined);
+    assert.match(results().map((r) => r.content[0].text).join('\n'), /do is not open here/);
+    const i = idea();
+    assert.deepEqual([i.state, i.said, i.work, i.files.length], ['done', 'Düzelttim', undefined, 1]);
+    // The timeline of the user was never touched, and what can be drawn again is gone.
+    assert.equal(JSON.parse(readFileSync(join(dir, 'kurgu.json'), 'utf8')).clips?.length ?? 0, 0);
+    assert.equal(existsSync(join(dir, STUDIO, i.folder, '.kurgu', 'seg')), false);
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', `${RUN('do', 'rm c1')}\nSAY 1. The first two seconds are empty`], ['^Somebody who saw', `${RUN('do', 'trim c1 out=3.5')}\nSAY Düzelttim`], ['^Th(e|is) film was mended', 'SAY NOTHING']] }));
+
+  test('that was mended is looked at once more, by somebody who knows what was wrong, and not without end', () => studio(async ({ make, told, sent, idea }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'critic', 'mend', 'render', 'done']);
+    const again = sent().map((n) => n.text).find((t) => /^Th(e|is) film was mended/.test(t));
+    assert.match(again, /what you found[\s\S]*== show/);
+    assert.equal(idea().said, 'İki');
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY 1. The first scene is weak'], ['^Somebody who saw', 'SAY Bir'], ['^Th(e|is) film was mended', 'SAY 1. Now it is too dark'], ['^Somebody who saw', 'SAY İki']] }));
+
+  test('is looked at the second time by the one who knows it already', () => studio(async ({ make, sent, started }) => {
+    await make();
+    const again = sent().map((n) => n.text).find((t) => /^The film was mended/.test(t));
+    assert.match(again, /what you found[\s\S]*c1/);
+    assert.ok(!again.includes('The first scene is weak'), 'it knows what it said');
+    assert.equal(started().length, 2, 'one who makes, one who looks');
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY 1. The first scene is weak'], ['^Somebody who saw', 'SAY Bir'], ['^The film was mended', 'SAY NOTHING']] }));
+
+  test('that shows an old drawing, or is silent although its concept is not, does not go out like that', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
+    const mend = sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t));
+    assert.match(mend, /older version of kum[\s\S]*draw kum make[\s\S]*Nothing at all is heard/);
+  }, { idea: { scenes: [{ at: '0-4', see: 'kum', sound: 'hışırtı' }] }, plan: [
+    ['^Make this film', `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\n${RUN('draw', 'kum', 'swap', 'red', 'blue')}\nSAY Film`],
+    ['^Look at this film', 'SAY NOTHING'],
+    ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw', 'export function sound(a, k) { k.sfx(a, "thud", 1); }\nexport function draw')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
+
+  test('that nothing is wrong with is finished at once', () => studio(async ({ make, told, idea }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'render', 'done']);
+    assert.equal(idea().said, 'Film hazır');
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING.']] }));
+
+  test('that is much longer or shorter than was agreed is not finished like that', () => studio(async ({ make, told, sent }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
+    assert.match(sent()[2].text, /The film is 4\.0 seconds long; the concept says 6/);
+  }, { idea: { seconds: 6 }, plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ['^Somebody who saw', `${RUN('do', 'trim c1 out=5.9')}\nSAY Uzattım`]] }));
+
+  test('for which there is no Claude just now goes on where it was, with the same talk', () => studio(async ({ make, told, again, sent, started, idea }) => {
+    await assert.rejects(make, (e) => e.code === 'TROUBLE' && e.kind === 'limit');
+    assert.deepEqual([idea().state, idea().work.step, idea().work.begun], ['making', 'mend', true]);
+    told.length = 0;
+    again([['^Somebody who saw', 'SAY Bitti'], ['^Th(e|is) film was mended', 'SAY NOTHING']]);
+    await make();
+    assert.deepEqual(steps(told), ['mend', 'critic', 'render', 'done']);
+    assert.match(sent().at(-2).text, /cut short[\s\S]*go on from there/);
+    // Whoever looks now has not seen it before, and is told everything.
+    assert.match(sent().at(-1).text, /^This film was mended[\s\S]*Too long[\s\S]*The concept[\s\S]*== show/);
+    const { argv } = started().at(-2); // the last one looks at it once more
+    assert.ok(argv.includes('--resume'));
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY 1. Too long'], ['^Somebody who saw', 'FAIL limit']] }));
+
+  test('with an empty timeline is none', () => studio(async ({ make, idea }) => {
+    await assert.rejects(make, (e) => e.code === 'TROUBLE' && e.kind === 'film' && /boş/.test(e.message));
+    assert.equal(idea().state, 'making');
+  }, { plan: [['^Make this film', 'SAY Bir şey yapmadım']] }));
+
+  test('is broken off at once, and a Claude that says nothing for too long is not waited for', async () => {
+    await studio(async ({ make, told }) => {
+      const stop = new AbortController();
+      const job = make(stop.signal);
+      while (!told.some((t) => t.doing)) await new Promise((r) => { setTimeout(r, 30); });
+      stop.abort();
+      await assert.rejects(job, { code: 'STOPPED' });
+    }, { plan: [['^Make this film', 'WAIT 60000']] });
+    await studio(async ({ make }) => { await assert.rejects(make, (e) => e.kind === 'other' && e.by === 'claude' && /sign of life/.test(e.message)); }, { plan: [['^Make this film', 'WAIT 60000']], patience: 700 });
+  });
+
+  // Between the word that a step begins and the words to Claude lies some time.
+  test('is broken off also when Stop comes before Claude was asked', () => studio(async ({ make, told, sent }) => {
+    const stop = new AbortController();
+    told.on = (x) => { if (x.step === 'make') stop.abort(); };
+    await assert.rejects(make(stop.signal), { code: 'STOPPED' });
+    assert.deepEqual(sent(), []);
+  }, { plan: [['^Make this film', 'WAIT 60000']] }));
+
+  test('whose files do not get on is given up', () => studio(async ({ make }) => {
+    await assert.rejects(make, (e) => e.code === 'TROUBLE' && e.kind === 'film' && /dosyaları/i.test(e.message));
+  }, { patience: 1500, plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING']], desk: (d) => ({ ...d, finish: (tell, signal) => new Promise((_, no) => { signal.addEventListener('abort', () => no(Object.assign(new Error('stopped'), { code: 'STOPPED' }))); }) }) }));
+
+  test('that the user wants changed is changed and nothing else is done to it', () => studio(async ({ dir, make, told, again, sent, idea }) => {
+    await make();
+    again([['^The user has seen', `${RUN('do', 'trim c1 out=2')}\nSAY Uzattım`]]);
+    await changeStudio(dir, (s) => { Object.assign(s.ideas[0], { state: 'approved', wishes: ['sonu uzasın'] }); });
+    told.length = 0;
+    const files = await make();
+    assert.deepEqual(steps(told), ['change', 'render', 'done']);
+    assert.match(sent().at(-1).text, /- sonu uzasın/);
+    assert.deepEqual(files.map((f) => f.name), ['Bitenler/Kum saati/Kum saati_yatay.mp4', 'Bitenler/Kum saati/Kum saati_yatay-2.mp4']);
+    assert.equal(idea().wishes, undefined);
+    assert.deepEqual(idea().asked, ['sonu uzasın']); // who has the next ideas learns from it
+    // Who opens the film later reads in its talk what was asked, in their own language.
+    const talk = JSON.parse(readFileSync(join(dir, STUDIO, idea().folder, '.kurgu', 'app', 'chat.json'), 'utf8')).items.filter((i) => i.who === 'you').map((i) => i.text);
+    assert.deepEqual(talk, ['Stüdyo: Bu filmi baştan sona kurgula.', 'Stüdyo: Şunları değiştir:\nsonu uzasın']);
+  }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING']] }));
+});
+
+test('nobody is asked anything while a film is made', () => studio(async ({ dir, make, results }) => {
+  mkdirSync(join(dir, '.kurgu', 'neon'), { recursive: true });
+  await make();
+  assert.match(results().map((r) => r.content[0].text).join('\n'), /does not want Neon/);
+}, { plan: [['^Make this film', `${RUN('watch', 'say')}\n${CUT}`], ['^Look at this film', 'SAY NOTHING']] }));
+
+test('free code and the plain way', async () => {
+  const plan = [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING']];
+  for (const free of [true, false]) await studio(async ({ dir, make, started, sent, idea }) => {
+    await make();
+    const [maker, critic] = started().map((n) => n.argv.join(' '));
+    assert.equal(/--tools Bash,/.test(maker), free);
+    // The one who only looks never gets a shell.
+    assert.ok(!/Bash/.test(critic));
+    assert.equal(/Node \d+/.test(sent()[0].text), free);
+    assert.ok(existsSync(join(dir, STUDIO, idea().folder, 'kurgu.json')));
+  }, { plan, free });
+});
