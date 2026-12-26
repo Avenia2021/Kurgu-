@@ -189,6 +189,18 @@ describe('review', { concurrency: 2 }, () => {
     assert.match(told(r, /show the same view, but/).join(), /^3\.00 c1 and c2 show the same view, but the second is \d+ darker; color c\d /);
   });
 
+  test('a drawn film whose last picture freezes hears it; a recording, and one in which something goes on, does not', async () => {
+    const ends = async (still, { drawn = true, ops = 'add bir', sound = '1' } = {}) => {
+      const p = await filmed([['bir', [{ seed: 1, seconds: 5, way: (t) => [Math.min(t, 5 - still) * 8, 0] }], tone(sound, 5)]], { ops });
+      if (drawn) p.sources.bir.path = 'cizim/bir.mp4';
+      return told(await review(p), /same picture/).join('|');
+    };
+    const [frozen, mute, moving, filmedOne, cut] = await Promise.all([ends(2), ends(2, { sound: 'lt(t,3.5)' }), ends(0), ends(2, { drawn: false }), ends(2, { ops: 'add bir 0-3.4' })]);
+    assert.match(frozen, /^(2\.9\d|3\.0\d) the last (1\.9|2\.0)s are one and the same picture; let something small go on to the end/);
+    assert.match(mute, /are one and the same picture, and nothing is heard for 1\.\ds of it; let/);
+    assert.deepEqual([moving, filmedOne, cut], ['', '', '']);
+  });
+
   test('one dark recording is one line, and what is wrong for a moment is told with its time', async () => {
     const p = await filmed([['gece', [{ seed: 1, seconds: 6, light: () => 0.12, way: (t) => [2 * t, 0] }]], ['bulanik', [slow(2, { seconds: 5, soft: (t) => (t >= 2 && t < 3 ? 4 : 0) })]]], {
       ops: `add gece ${Array.from({ length: 8 }, (_, i) => `${(i * 0.7).toFixed(1)}-${(i * 0.7 + 0.5).toFixed(1)}`).join(' ')}; add bulanik`,

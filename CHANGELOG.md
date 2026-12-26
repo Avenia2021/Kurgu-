@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.41.0 (2026-12-27)
+
+- **Sonu donmayan filmler:** Çizimle biten bir filmde son görüntü bir saniyeden uzun kıpırtısız kalıyorsa `review` bunu, ne kadarının sessiz geçtiğiyle birlikte söylüyor. Eski deneme filmlerinin üçte biri böyle bitiyordu.
+- **Asıl an gözden kaçmasın:** Yapay zekâ artık filmin vardığı anı büyük, ortada, en az yarım saniye ve kendi sesiyle göstermesi gerektiğini baştan biliyor.
+
 ## 2.40.0 (2026-12-27)
 
 - **Değiştir ve bak, tek seferde:** Yapay zekâ bir çizimi değiştirip hemen ardından belli saniyelerine baktığında ikisi birlikte yapılıyor. Ölçümde 8,6 saniye yerine 5 saniye sürdü; okuyacağı resim de bir tane azaldı.

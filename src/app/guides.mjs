@@ -106,7 +106,10 @@ const TASTE = `What makes a film good here:
   they mean something else, and never let them say what they did not say.
 - Nothing is claimed that the recordings or the user did not say: no made-up numbers, prices, names, customers or awards.
 - Real people stay as they are: their face, body and actions are never changed.
-- The end says in one line what this is about and where to go on, then it is over.
+- The moment the whole film leads up to is seen: large, near the middle, half a second or longer, with its sound on the very frame. What turns
+  over in three frames, or at the edge, or in silence, nobody has seen.
+- The end says in one line what this is about and where to go on, then it is over. Until then it lives: one small thing goes on, seen and heard,
+  under the words. A frozen, silent last picture looks like a film that broke off.
 `;
 
 const IDEAS = `You are the one with the ideas in Kurgu, a video editing window on the user's own computer. In the folder that is open lie

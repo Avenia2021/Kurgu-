@@ -20,6 +20,8 @@ import { steadiedOf, Unmeasured } from './steady.mjs';
 import { bandOf, meet, prepareText } from './text.mjs';
 import { clipStarts, isContinuous, melting, seenParts } from './timeline.mjs';
 import { UserError } from './errors.mjs';
+import { readFrames } from './ff.mjs';
+import { proxyFile } from './ingest.mjs';
 import { isDrawn, originOf } from './project.mjs';
 import { fmt } from './timeparse.mjs';
 import { toneOf } from './tone.mjs';
@@ -457,6 +459,30 @@ async function again({ p, fps }) {
 
 // ---- together
 
+// How a drawn film ends: nobody who films holds a picture so still, and whoever draws one often forgets the last seconds. Looked at up to END
+// seconds back; a picture is the same as the last one if hardly a point of the small copy differs by more than its coding does.
+const [END, FROZEN, DIFFERS, POINTS] = [4, 1, 12, 6];
+async function ending({ played, state, shots, silent, fps, end }) {
+  const { c, a, b, from, to } = shots.at(-1).parts.at(-1);
+  if (!wasDrawn(played, c.src) || to < end || moves(c) || c.path) return [];
+  // What lies over it moves by itself, or comes and goes.
+  if (state.overs.some((o) => o.pos && o.end > end - FROZEN * fps)) return [];
+  const since = Math.max(from, ...state.texts.map((t) => t.start).filter((f) => f < end), ...state.texts.map((t) => t.end).filter((f) => f < end));
+  const first = Math.max(a, b - END * fps);
+  const [W, H] = [180, 320];
+  const seen = [];
+  await readFrames(['-ss', String(first / fps), '-i', played.at(proxyFile(played, c.src)), '-frames:v', String(b - first), '-vf', `scale=${W}:${H},format=gray`], { size: W * H, what: 'review', each: (d) => seen.push(Buffer.from(d)) });
+  if (!seen.length) return []; // the file has got shorter; that is told elsewhere
+  const last = seen.at(-1);
+  const isSame = (d) => { let n = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i] - last[i]) > DIFFERS && ++n > POINTS) return false; return true; };
+  let i = seen.length - 1;
+  while (i > 0 && isSame(seen[i - 1])) i--;
+  const at = Math.max(since, end - (seen.length - i));
+  if (end - at < FROZEN * fps) return [];
+  const mute = silent.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, end) - Math.max(x, at)), 0) / fps;
+  return [{ at: [at, end], text: `the last ${seconds((end - at) / fps)}s are one and the same picture${mute >= 0.5 ? `, and nothing is heard for ${seconds(mute)}s of it` : ''}; let something small go on to the end, seen and heard (steam, a light that breathes, a blink), or end as soon as the words were read twice` }];
+}
+
 const plain = (text) => text.replace(/^note: /, '');
 
 export async function review(p, options = {}) {
@@ -479,10 +505,11 @@ async function judged(p, seen, { w, out, force }) {
   const begun = beginning(x);
   const doubled = await again(x);
   const lit = await light(x, doubled);
+  const last = await ending(x);
 
   const mend = gathered([...x.warnings, ...x.flash.map((n) => ({ ...n, kind: 'flash' })), ...list([...loud, ...music])], fps).map((n) => ({ ...n, text: plain(n.text) }));
   const think = [
-    ...begun, ...silences(x, begun), ...titles(x), ...lit, ...doubled, ...jumps(x), ...pace(x), ...faults(x), ...handheld(x), ...enlarged(x), ...x.still,
+    ...begun, ...last, ...silences(x, begun), ...titles(x), ...lit, ...doubled, ...jumps(x), ...pace(x), ...faults(x), ...handheld(x), ...enlarged(x), ...x.still,
     ...list([...voiceNotes(p), ...sound.filter((s) => !loud.includes(s)), ...framingNotes(p), ...untold(p), ...x.blind.map((id) => `the sound of "${id}" never gets quiet, so it cannot be told whether a cut in it falls inside a word`)]),
   ].map((n) => ({ ...n, text: plain(n.text) }));
 

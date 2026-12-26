@@ -118,6 +118,8 @@ Aşağısı `kurgu`nun kendisini geliştirenler için.
   tekrarları `twice`, bozuk sesi `faultNotes` söyler. Yeni bir kusur ait olduğu yerde aranır, `review.mjs` onu sıraya koyar. Önerdiği
   işlem `; ` işaretinden sonra gelir, olduğu gibi çalışır, notu ortadan kaldırır ve başka bir not doğurmaz (yaklaştıran öneri
   resmi yumuşatmaz, kısaltan öneri üstteki yazıyı götürmez); sınaması bunu dener.
+- Donmuş sonu `review.mjs` içindeki `ending` söyler, yalnız çizimle biten filmde: çekilmiş görüntü hiçbir zaman o kadar durmaz. Eşikler 44 deneme filminin sonundan ölçüldü: ya hemen kıpırdıyor ya da bir
+  saniyeden uzun, nokta nokta aynı duruyor, arası az.
 - Kareyi neyin doldurduğunu, hangi klibin ne zaman göründüğünü `timeline.mjs` içindeki `seenParts` söyler: örtülen ve sondan
   sonrasına kalan yer onda yoktur. İzleyenin gördüğüyle ilgili her şey ona bakar.
 - Bir kaydın devamı olan iki klibin sesi farklı değiştiriliyorsa (`denoise`, `voice`, `level`) kesimde bir kare boyunca ikisi birden duyulur
