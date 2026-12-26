@@ -120,29 +120,37 @@ const put = (dir, given, text, more = {}) => noting(dir, () => {
 export const write = (dir, name, code) => put(dir, name, code);
 // Whoever changes it from memory gets the spaces and line ends wrong first of all: they are not looked at if nothing fits exactly.
 const loosely = (old) => new RegExp(old.trim().split(/\s+/).map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'g');
-export async function swap(dir, name, old, now) {
+// pairs: what stands there and what is to stand there, one after the other; the second sees what the first has made. All of them, or none.
+export async function swap(dir, name, ...pairs) {
   codeOf(openProject(dir), name);
   // Read and written in one go: others may change another place of it at the same moment.
   return put(dir, name, (p) => {
-    const code = codeOf(p, name);
-    let times = old ? code.split(old).length - 1 : 0;
-    if (!times && old?.trim()) {
-      const found = [...code.matchAll(loosely(old))];
-      if (found.length === 1) return code.slice(0, found[0].index) + (now ?? '') + code.slice(found[0].index + found[0][0].length);
-      times = found.length;
+    let code = codeOf(p, name);
+    for (let i = 0; i < pairs.length; i += 2) try { code = changed(code, pairs[i], pairs[i + 1]); } catch (e) {
+      if (pairs.length > 2 && e instanceof UserError) fail(`change ${i / 2 + 1} of ${pairs.length / 2}: ${e.message}\nNone of them was made.`);
+      throw e;
     }
-    if (times !== 1) fail(times ? `that stands ${times} times in the code; give more of what is around it` : 'that is not in the code; kurgu draw <name> code shows it. To change much, write the whole code anew: kurgu draw <name> \'<code>\'');
-    return code.replace(old, () => now ?? '');
+    return code;
   });
+}
+function changed(code, old, now) {
+  let times = old ? code.split(old).length - 1 : 0;
+  if (!times && old?.trim()) {
+    const found = [...code.matchAll(loosely(old))];
+    if (found.length === 1) return code.slice(0, found[0].index) + (now ?? '') + code.slice(found[0].index + found[0][0].length);
+    times = found.length;
+  }
+  if (times !== 1) fail(times ? `that stands ${times} times in the code; give more of what is around it` : 'that is not in the code; kurgu draw <name> code shows it. To change much, write the whole code anew: kurgu draw <name> \'<code>\'');
+  return code.replace(old, () => now ?? '');
 }
 
 // Changes a place and shows it. A change that breaks code which ran before is not kept: a film would be finished with the scene as it was, and
 // nobody would notice. show(): look, or something like it.
-export async function swapSeen(dir, name, old, now, show) {
+export async function swapSeen(dir, name, pairs, show) {
   const was = openProject(dir);
   const before = codeOf(was, name);
   const { knobs } = notes(was)[checkName(was, name)] ?? {};
-  await swap(dir, name, old, now);
+  await swap(dir, name, ...pairs);
   try { return await show(); } catch (e) {
     if (!(e instanceof UserError)) throw e;
     const after = codeOf(openProject(dir), name);

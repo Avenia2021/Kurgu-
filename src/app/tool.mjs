@@ -105,6 +105,17 @@ export function toContent({ code, lines }, dir) {
 // Several commands in one call, with "&&" between them: every call costs whoever asks a whole round of thinking. Each is run as if it had
 // come alone, and is asked for its permission there. As in a shell, what comes after one that failed is not done.
 const MOST = 12;
+// Changes of one drawing that stand side by side, as one: for each the picture was drawn anew, three to five seconds, and nobody looks at
+// any but the last. { args, of: the commands it stands for }.
+function joined(commands) {
+  const isSwap = (c) => c[0] === 'draw' && c[2] === 'swap' && c.length === 5;
+  const all = [];
+  for (const c of commands) {
+    const last = all.at(-1);
+    if (last && isSwap(c) && isSwap(last.of[0]) && last.of[0][1] === c[1]) { last.of.push(c); last.args = [...last.args, ...c.slice(3)]; } else all.push({ args: c, of: [c] });
+  }
+  return all;
+}
 export function inTurn(run) {
   const say = (text) => ({ type: 'text', text });
   return async (args) => {
@@ -115,7 +126,19 @@ export function inTurn(run) {
     if (commands.some((c) => !c.length)) return refuse('"&&" has to stand between two commands');
     if (commands.length > MOST) return refuse(`at most ${MOST} commands in one call`);
     const content = [];
-    for (const [i, c] of commands.entries()) {
+    const queue = joined(commands);
+    let i = -1; // of the commands as they were given
+    while (queue.length) {
+      const { args: c, of } = queue.shift();
+      if (of.length > 1) {
+        const said = await run(c);
+        // One by one it is seen which of them it was, and those before it stay.
+        if (said.isError) { queue.unshift(...of.map((one) => ({ args: one, of: [one] }))); continue; }
+        content.push(say(`== draw ${c[1]} swap: ${of.length} changes at once, seen after the last`), ...said.content);
+        i += of.length;
+        continue;
+      }
+      i++;
       const said = await run(c);
       content.push(say(`== ${c.join(' ').slice(0, 80)}`), ...said.content);
       if (!said.isError) continue;

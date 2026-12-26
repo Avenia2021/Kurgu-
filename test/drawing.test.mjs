@@ -512,6 +512,10 @@ describe('the command', { concurrency: 3, skip }, () => {
     assert.match((await run('draw', 'sahne', 'code')).out, /#1432c8/);
     assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '-c')).out, /\.jpg/);
     assert.match((await run('draw', 'sahne', 'swap', '-c', '#1432c8')).out, /\.jpg/);
+    // Several places at once: all of them, or none.
+    assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '#111111', '#111111', '#1432c8')).out, /\.jpg/);
+    assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '#222222', 'yok', 'x')).err, /^error: change 2 of 2: that is not in the code[\s\S]*None of them was made/);
+    assert.match((await run('draw', 'sahne', 'code')).out, /#1432c8/);
     assert.match((await run('draw', 'dik', 'like', 'sahne', '180x320')).out, /dik {2}1\.00s {2}180x320[\s\S]*\.jpg/);
   });
 

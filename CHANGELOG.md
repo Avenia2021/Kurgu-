@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.38.0 (2026-12-26)
+
+- **Çizim düzeltmeleri daha hızlı:** Yapay zekâ bir çizimin birkaç yerini art arda değiştirdiğinde hepsi tek seferde yapılıp bir kez gösteriliyor. Ölçümde dört değişiklik 18 saniye yerine 5 saniye sürdü.
+
 ## 2.37.0 (2026-12-26)
 
 - **Daha özenli çizim:** Stüdyoda en az bir saat verdiğin, en az dört çizim sahnesi olan filmi artık birkaç yapay zekâ birlikte çiziyor: biri ilk sahneyi ve ortak parçaları çizip ötekilere anlatıyor, kalan sahneler aynı anda çiziliyor, sonra birleştiriliyor. Aboneliğinin sınırından daha çok yer.

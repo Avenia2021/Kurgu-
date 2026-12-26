@@ -172,6 +172,28 @@ describe('what Claude may do', () => {
     assert.deepEqual(ran, ['show']);
   });
 
+  test('changes of one drawing that follow each other are made at once; if that fails, one by one', async () => {
+    const ran = [];
+    let bad = () => false;
+    const run = inTurn(async (args) => { ran.push(args.join(' ')); return toContent(bad(args) ? { code: 1, lines: ['error: no'] } : { code: 0, lines: ['seen'] }, dir); });
+    const swap = (name, ...pair) => ['draw', name, 'swap', ...pair];
+    const chain = [...swap('a', '1', '2'), '&&', ...swap('a', '3', '4'), '&&', ...swap('b', '5', '6'), '&&', 'draw', 'a', 'look', '1'];
+    const said = await run(chain);
+    assert.deepEqual(ran, ['draw a swap 1 2 3 4', 'draw b swap 5 6', 'draw a look 1']);
+    assert.match(said.content[0].text, /^== draw a swap: 2 changes at once/);
+    ran.length = 0;
+    bad = (args) => args.includes('3');
+    const cut = await run(chain);
+    assert.deepEqual(ran, ['draw a swap 1 2 3 4', 'draw a swap 1 2', 'draw a swap 3 4']);
+    assert.equal(cut.isError, true);
+    assert.match(cut.content.at(-1).text, /^not done, because "draw a swap 3 4" failed: draw b swap 5 6; draw a look 1$/);
+    // One that is written wrong is not put together with its neighbours: its words would be taken for theirs.
+    ran.length = 0;
+    bad = () => false;
+    await run([...swap('a', '1'), '&&', ...swap('a', '2', '3'), '&&', ...swap('a', '4', '5')]);
+    assert.deepEqual(ran, ['draw a swap 1', 'draw a swap 2 3 4 5']);
+  });
+
   test('the messages of the protocol', async () => {
     const run = async (args) => toContent({ code: 0, lines: [args.join(' ')] }, dir);
     const say = (method, params, id = 1) => answer({ jsonrpc: '2.0', id, method, params }, run);

@@ -516,7 +516,7 @@ async function draw([name, what, ...more], { f, w }) {
   if (name === undefined) return say(drawing.formatDrawings(openProject(dir)));
   const show = async (times) => say((await drawing.look(dir, name, { times, w })).lines);
   if (f !== undefined) { await drawing.write(dir, name, (await import('./project.mjs')).decodeText(readFileSync(existsSync(f) ? f : fail(`no such file: ${f}`)), f)); return show(); }
-  if (what === 'swap') { if (more.length !== 2) fail(`usage: kurgu draw ${name} swap '<what stands there>' '<what is to stand there>'`); return drawing.swapSeen(dir, name, ...more, show); }
+  if (what === 'swap') { if (!more.length || more.length % 2) fail(`usage: kurgu draw ${name} swap '<what stands there>' '<what is to stand there>'`); return drawing.swapSeen(dir, name, more, show); }
   if (what === 'like') { if (!more.length || more.length > 2) fail(`usage: kurgu draw ${name} like <the drawing> <size>, e.g. kurgu draw masal_dik like masal 1080x1920`); await drawing.like(dir, name, ...more); return show(); }
   if (what === 'make') { if (more.length) fail(`usage: kurgu draw ${name} make`); return say((await drawing.make(dir, name, { progress: (part) => progress?.(part) })).lines); }
   if (what === 'set') {

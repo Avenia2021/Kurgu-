@@ -215,6 +215,8 @@ Aşağısı `kurgu`nun kendisini geliştirenler için.
   komut, seçenek ya da işlem eklenince burası da gözden geçirilir: klasörün dışına çıkan ve dosyanın üstüne yazan hiçbir şey açılmaz.
 - Claude bir çağrıda birkaç komut verebilir (`["look", "a", "&&", "words", "a"]`): `tool.mjs` içindeki `inTurn` onları sırayla, her birini tek başına gelmiş gibi `permit`ten
   geçirerek çalıştırır, biri olmazsa kalanı bırakır. Zincirin tamamı, verildiği cevaba bağlıdır (`mine`): durdurulan işin kalanı sonraki cevaba sarkmaz.
+- Bir zincirde aynı çizimin yan yana duran değişiklikleri (`draw a swap ... && draw a swap ...`) tek komut olarak çalışır (`tool.mjs` içindeki `joined`): her biri için tarayıcı açılıyordu. O komut ya hepsini yapar ya hiçbirini; olmazsa
+  zincir eskisi gibi tek tek yürür.
 - Sohbetteki `/döngü` ve `/dur`u `orders.mjs` okur, işi `desk.mjs` içindeki `nextTurn` ve `turnOver` yapar: her tur sıradan bir cevaptır, bu yüzden üç yapan da aynı çalışır.
   Döngünün hali yalnız `parts.chat.loop` içindedir, diske yazılmaz. Cevabı gelmeyen tur sayılmaz. Kimse yokken açık kalan soru döngüyü bekletmez (`unlessNobody`), sonra
   gelenler hiç sorulmaz (`quiet`). "Bitti" sözü ancak filmi değiştirmeyen iki tur üst üste söylerse sayılır (`done`). Stüdyo'nun yazışması aynı sözleri kendi döngüsüne çevirir.

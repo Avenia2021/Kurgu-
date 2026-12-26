@@ -685,7 +685,7 @@ contrast; from 4.5 on small words can be read, from 3 on large ones.
   kurgu palette logo
   kurgu palette c3`,
 
-  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' | set <knob>=<value> ... | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>]
+  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' ['<old>' '<new>' ...] | set <knob>=<value> ... | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>]
 
 Scenes that no camera filmed, and music: you write JavaScript, kurgu draws it frame by frame and the film becomes a source like any
 other. The code runs in a closed area: no internet, no files, no other program. It is kept in cizim/<name>.js; a name has at most 24 letters.

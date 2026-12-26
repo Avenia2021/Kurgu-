@@ -59,7 +59,7 @@ describe('a drawing with knobs', { concurrency: 3, skip }, () => {
     const now = (name = 'blok') => Object.fromEntries(knobsNow(openProject(dir), name).map((k) => [k.name, k.now]));
     await swap(dir, 'blok', 'seconds: 2', 'seconds: 1.5');
     assert.deepEqual(now(), { ten: '#1432c8', dolu: true, boy: 0.5 });
-    await refused(() => swapSeen(dir, 'blok', "ten: '#c83214', dolu: true", "ten: '#00ff00', dolu: yok", () => look(dir, 'blok')), /not kept/);
+    await refused(() => swapSeen(dir, 'blok', ["ten: '#c83214', dolu: true", "ten: '#00ff00', dolu: yok"], () => look(dir, 'blok')), /not kept/);
     assert.deepEqual(now(), { ten: '#1432c8', dolu: true, boy: 0.5 });
     await like(dir, 'blok_dik', 'blok', '100x100');
     assert.deepEqual(now('blok_dik'), { ten: '#1432c8', dolu: true, boy: 0.5 });
