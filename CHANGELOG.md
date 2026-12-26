@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.34.0 (2026-12-26)
+
+- **Geri gelen şeyler görülür:** Bir sahnede koparılan, yenen ya da silinen şey sonraki sahnede yerine gelmişse filmi izleyen bunu artık söyler. İzleyen, kusurlardan önce her sahnede ne gördüğünü sayarak yazar.
+
 ## 2.33.0 (2026-12-26)
 
 - **Taşan yazı söylenir:** Çizimde bir kâğıdın ya da tabelanın kenarından taşan yazıyı Kurgu ölçer ve çizene adıyla söyler (`k.say`, `k.cut`). Gözle yazınca yapay zekâlar bunu fark etmiyordu.

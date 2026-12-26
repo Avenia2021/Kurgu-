@@ -59,6 +59,11 @@ const POST_SHOWN = {
   change: SHOWN.change,
 };
 const againPost = 'The work on this was cut short. Look with "draw" which pictures are there already, and go on from there; do not begin anew.\n';
+// Whoever looked found nothing. What they counted before saying so (SEEN) is no fault; an answer that broke off is no praise.
+export function isNothing(text) {
+  const said = text.replace(/^\W*SEEN\b[\s\S]*?(?=^\W*(?:FAULTS|WEAK|NOTHING)\b|$(?![\s\S]))/m, '');
+  return /\bNOTHING\b/i.test(said) && !said.replace(/\b(?:FAULTS|WEAK|NOTHING)\b|[^\p{L}\p{N}]/giu, '');
+}
 const NEXT = { make: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
 // So often in a row it may come out no better before the time that was given is over.
 const MISSES = 3;
@@ -291,9 +296,10 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const seen = post ? await pictures() : null;
         const found = seen && !seen.pictures.length ? 'NOTHING' : (await critic(seen)).trim();
         // What can be measured is not left to somebody's eye.
-        const faults = [/^\W*NOTHING\W*$/i.test(found) ? '' : found, post ? seen.faults.join('\n') : [measured(idea), oneSpot(idea)].filter(Boolean).join('\n\n')].filter(Boolean).join('\n\n');
+        const none = isNothing(found);
+        const faults = [none ? '' : found, post ? seen.faults.join('\n') : [measured(idea), oneSpot(idea)].filter(Boolean).join('\n\n')].filter(Boolean).join('\n\n');
         const clean = !faults;
-        await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !/^\W*NOTHING\W*$/i.test(found) || !!(seen && !seen.pictures.length), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
+        await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !none || !!(seen && !seen.pictures.length), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
       } else if (step === 'weigh') {
         const found = await weigh();
         // Said first in every turn until it is mended; whoever compares two versions is not asked about it.

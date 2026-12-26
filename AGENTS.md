@@ -312,7 +312,7 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir.
 - Filmi yapan notları ve kaynakları, ilk izleyen de çizelgeyi, `review`ı ve filmin karelerini ilk mesajda hazır bulur (`maker.mjs` içindeki `known`). Bakılamayan şey filmi
   durdurmaz, kendileri bakar.
-- İlk izleyen kusurları ve zayıf sahneleri ayrı söyler. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
+- İlk izleyen önce her sahnede ne gördüğünü sayarak yazar (`SEEN`), sonra kusurları ve zayıf sahneleri ayrı söyler: "kopan geri gelmesin" kuralını okumak ChatGPT'ye yetmedi, saydırınca iki denemede de buldu. Kusur yoksa bunu `isNothing` anlar. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
 - Filmin tuvali baştan tam boydur (`openFilm`), uzunluğunu konseptle `maker.mjs` içindeki `wrongLength` karşılaştırır: ölçülebilen şey kimsenin gözüne bırakılmaz.
 - Tek yerde kalan filmi `maker.mjs` içindeki `oneSpot` söyler, ama yalnız izleyenin bulduklarının yanında: `measured`a girseydi, başka her şeyi daha iyi olan bir tur sırf bu yüzden geri alınırdı.
 - Filmin yazışmasında talimatın kendisi değil Türkçe kısası görünür (`show`). `addressBook` yalnız onu öğrenir: konsepti yazan da bir Claude'dur.

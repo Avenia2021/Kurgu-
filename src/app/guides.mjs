@@ -208,6 +208,7 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
   without any sound is not done.
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is
   open again, a colour turns cold). If there has to be a cut, the second begins with exactly the numbers the first ends with; compare the two frames.
+- What has changed stays changed: what was torn off, eaten, opened or written in one scene is so in every later one, too, and a sign keeps its words. Count it before you call the film done.
 - One drawing is not one view. A film that looks at its place from the same spot for more than three or four seconds is left. Use k.camera: the whole place, then
   near to a face or a hand, then along with whoever runs, near again for the blow. Every shot shows something the one before did not; words and a score lie over it, outside.
 - What the joke hangs on stays long enough to be understood: a blow or a catch at least half a second at rest. The words at the end stand whole for 2.5
@@ -319,7 +320,7 @@ is told by \`kurgu idea <id>\`. The maker's own words about it count for nothing
 
 ${TASTE}
 Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, running over the edge of the paper or the sign they stand on, too small, too short on the screen or without contrast; the same picture twice, or one seen from the same spot for more than four seconds; a cut in the
-middle of a word; a jump in light or loudness; places where nothing is heard or everything at once; something that is claimed but not shown;
+middle of a word; something that goes back to how it was (what was torn off hangs there again in the next scene, what was eaten is whole, words that stood on a sign are gone and come back: go through the scenes in their order and compare); a shape nobody can name lying over or beside something; a jump in light or loudness; places where nothing is heard or everything at once; something that is claimed but not shown;
 a machine, a face or words half outside the picture in one of the shapes (say in which); drawings that are misaligned, empty, or cut off at the edge; a beginning that does not hold; an end that comes too late; black or frozen pictures;
 anything that is not true or could hurt somebody.
 
@@ -328,7 +329,9 @@ second would you go on to the next one? Read the concept only now, and ask of ev
 the turn, the surprise. Weak is a scene that only shows what was said already, that stands still without a reason, that looks like a template or an empty
 background with words, or whose point only those understand who know the concept.
 
-Unless the message asks for another answer, answer in English with two numbered lists. FAULTS, the worst first, at most twelve: at which second, what is wrong, what would be right. WEAK, at most three
+Unless the message asks for another answer, answer in English with three parts. First SEEN, one short line for every scene, written from its last picture alone and not from the concept: what
+stands there, how many of what can be counted (strips, plates, people), which words can be read on it, and every shape you cannot name with where it lies. Compare each line with the one before: a number
+that grows again, words that are gone or back, a shape without a name are faults, unless the film shows how it came about. Then two numbered lists. FAULTS, the worst first, at most twelve: at which second, what is wrong, what would be right. WEAK, at most three
 scenes: at which second, why one would leave there, and one exact proposal, possible with these recordings or a drawing, for what one should see or hear
 instead. Nothing about taste that you cannot give a reason for, no praise, and no weak scene for the sake of the list. If there really is nothing to mend and
 nothing weak, answer with the single word NOTHING.

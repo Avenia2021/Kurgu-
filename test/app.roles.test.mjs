@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openClaude } from '../src/app/claude.mjs';
 import { guideText, ROLES } from '../src/app/guides.mjs';
+import { isNothing } from '../src/app/maker.mjs';
 import { permit } from '../src/app/tool.mjs';
 import { UserError } from '../src/errors.mjs';
 import { STUDIO } from '../src/studio.mjs';
@@ -60,10 +61,21 @@ test('each is told its work, and only the one with free code how to use it', () 
   assert.match(free, /Bash/);
   assert.doesNotMatch(maker, /Bash/);
   assert.match(critic, /NOTHING/);
+  // What was torn off in one scene hung there again in the next, and nobody had been told to look for it.
+  assert.match(critic, /goes back/);
+  assert.match(critic, /SEEN/);
+  assert.match(critic, /nobody can name/);
+  assert.match(closed, /stays changed/);
   for (const g of [ideas, free, closed]) assert.match(g, /ı ş ğ ü ö ç/);
   for (const g of [editor, free, closed]) assert.match(g, /kurgu draw/);
   assert.match(maker, /Nothing can be drawn/);
   assert.doesNotMatch(closed, /Bash|Nothing can be drawn/);
+});
+
+test('a film without a fault is one, whatever its viewer counted before saying so', () => {
+  const seen = '## SEEN\n\n- 0-3s: a poster with six strips, nothing else\n- 3-6s: the same\n\n';
+  for (const x of ['NOTHING', 'Nothing.', '**NOTHING**.', `${seen}NOTHING`, `${seen}## FAULTS\n\nNOTHING\n\n## WEAK\n\nNOTHING`]) assert.ok(isNothing(x), x);
+  for (const x of ['', seen, '1. 0:03: nothing is heard', `${seen}## FAULTS\n\n1. 12s: the strips are back\n\n## WEAK\n\nNOTHING`, `${seen}NOTHING is heard at 0:03`, 'NOTHING, ışık dışında']) assert.ok(!isNothing(x), x);
 });
 
 test('who draws a post and who sees it first have guides of their own', () => {
