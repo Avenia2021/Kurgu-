@@ -187,6 +187,20 @@ describe('what Claude may do', () => {
     assert.deepEqual(ran, ['draw a swap 1 2 3 4', 'draw a swap 1 2', 'draw a swap 3 4']);
     assert.equal(cut.isError, true);
     assert.match(cut.content.at(-1).text, /^not done, because "draw a swap 3 4" failed: draw b swap 5 6; draw a look 1$/);
+    // Whoever says which moments are to be seen after the change sees them alone; if that fails, one by one.
+    ran.length = 0;
+    bad = () => false;
+    const looked = await run([...swap('a', '1', '2'), '&&', ...swap('a', '3', '4'), '&&', 'draw', 'a', 'look', '1', '2.5', '&&', 'draw', 'a', 'make']);
+    assert.deepEqual(ran, ['draw --at 1,2.5 a swap 1 2 3 4', 'draw a make']);
+    assert.match(looked.content[0].text, /^== draw a swap: 2 changes at once, then look 1 2.5/);
+    ran.length = 0;
+    bad = (args) => args.includes('--at');
+    await run([...swap('a', '1', '2'), '&&', 'draw', 'a', 'look', '1']);
+    assert.deepEqual(ran, ['draw --at 1 a swap 1 2', 'draw a swap 1 2', 'draw a look 1']);
+    ran.length = 0;
+    bad = () => false;
+    await run([...swap('a', '1', '2'), '&&', 'draw', 'b', 'look', '1', '&&', ...swap('a', '1', '2'), '&&', 'draw', 'a', 'look', '&&', ...swap('a', '1', '2'), '&&', 'draw', 'a', 'look', '1', '--w', '900']);
+    assert.deepEqual(ran, ['draw a swap 1 2', 'draw b look 1', 'draw a swap 1 2', 'draw a look', 'draw a swap 1 2', 'draw a look 1 --w 900']);
     // One that is written wrong is not put together with its neighbours: its words would be taken for theirs.
     ran.length = 0;
     bad = () => false;

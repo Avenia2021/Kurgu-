@@ -112,7 +112,13 @@ function joined(commands) {
   const all = [];
   for (const c of commands) {
     const last = all.at(-1);
-    if (last && isSwap(c) && isSwap(last.of[0]) && last.of[0][1] === c[1]) { last.of.push(c); last.args = [...last.args, ...c.slice(3)]; } else all.push({ args: c, of: [c] });
+    if (last && !last.at && isSwap(c) && isSwap(last.of[0]) && last.of[0][1] === c[1]) { last.of.push(c); last.args = [...last.args, ...c.slice(3)]; }
+    // And the moments that are looked at next are seen with the change, not after it.
+    else if (last && !last.at && isSwap(last.of[0]) && c[0] === 'draw' && c[1] === last.of[0][1] && c[2] === 'look' && c.length > 3 && c.slice(3).every((t) => /^[\d.:]+[fs]?$/.test(t))) {
+      last.at = c.slice(3);
+      last.of.push(c);
+      last.args = ['draw', '--at', last.at.join(','), ...last.args.slice(1)];
+    } else all.push({ args: c, of: [c] });
   }
   return all;
 }
@@ -129,12 +135,13 @@ export function inTurn(run) {
     const queue = joined(commands);
     let i = -1; // of the commands as they were given
     while (queue.length) {
-      const { args: c, of } = queue.shift();
+      const { args: c, of, at } = queue.shift();
       if (of.length > 1) {
         const said = await run(c);
         // One by one it is seen which of them it was, and those before it stay.
         if (said.isError) { queue.unshift(...of.map((one) => ({ args: one, of: [one] }))); continue; }
-        content.push(say(`== draw ${c[1]} swap: ${of.length} changes at once, seen after the last`), ...said.content);
+        const n = of.length - (at ? 1 : 0);
+        content.push(say(`== draw ${of[0][1]} swap: ${n > 1 ? `${n} changes at once` : 'changed'}, ${at ? `then look ${at.join(' ')}` : 'seen after the last'}`), ...said.content);
         i += of.length;
         continue;
       }

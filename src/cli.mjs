@@ -53,7 +53,7 @@ export const COMMANDS = {
   photo: { words: [1, Infinity], flags: { '--longest': whole(16, 20000), '--size': text, '--fit': text, '--as': text, ...FILE_OUT }, run: photo },
   palette: { words: [1, 2], run: palette },
   // What stands in code may begin with a minus.
-  draw: { words: [0, 40], plain: (words) => words[1] === 'swap', flags: { '-f': text, '--w': whole(64, 4096) }, run: draw },
+  draw: { words: [0, 40], plain: (words) => words[1] === 'swap', flags: { '-f': text, '--at': text, '--w': whole(64, 4096) }, run: draw },
   cube: { words: [2, 2], flags: { '--force': SWITCH }, run: cube },
   collage: { words: [1, Infinity], flags: { '--size': text, '--gap': share(0, 20), '--color': text, ...FILE_OUT }, run: collage },
   show: { words: [0, 1], flags: { '--json': SWITCH }, run: show },
@@ -510,11 +510,13 @@ async function palette([name, when]) {
 }
 
 // A scene or music written as code. After every change it is shown, so that nobody makes a film of what they have not seen.
-async function draw([name, what, ...more], { f, w }) {
+async function draw([name, what, ...more], { f, w, at }) {
   const [drawing, { dir, openProject }] = await Promise.all([import('./drawing.mjs'), projectHere()]);
   if (f !== undefined && (name === undefined || what !== undefined)) fail(`usage: ${usage('draw')}`);
   if (name === undefined) return say(drawing.formatDrawings(openProject(dir)));
-  const show = async (times) => say((await drawing.look(dir, name, { times, w })).lines);
+  const moments = at?.split(/[\s,]+/).filter(Boolean);
+  if (moments && (what !== 'swap' || !moments.length)) fail('--at says which moments are to be seen after swap: kurgu draw --at 0,1.5 <name> swap \'<old>\' \'<new>\'; without a change: kurgu draw <name> look 0 1.5');
+  const show = async (times) => say((await drawing.look(dir, name, { times: times ?? moments, tested: !!moments, w })).lines);
   if (f !== undefined) { await drawing.write(dir, name, (await import('./project.mjs')).decodeText(readFileSync(existsSync(f) ? f : fail(`no such file: ${f}`)), f)); return show(); }
   if (what === 'swap') { if (!more.length || more.length % 2) fail(`usage: kurgu draw ${name} swap '<what stands there>' '<what is to stand there>'`); return drawing.swapSeen(dir, name, more, show); }
   if (what === 'like') { if (!more.length || more.length > 2) fail(`usage: kurgu draw ${name} like <the drawing> <size>, e.g. kurgu draw masal_dik like masal 1080x1920`); await drawing.like(dir, name, ...more); return show(); }

@@ -89,7 +89,7 @@ function tellWrong({ message, stack, at }, fps, pieces) {
 // begin({ w, h, ownSize, seconds, clear, count, pictures, sound }) is told before anything is drawn; each(f, data) gets the frames in their order, as red, green, blue
 // and alpha, and the next one waits for it. patience: so long nothing may be heard from it, in ms; what kurgu itself needs for uses,
 // begin and each does not count. longest: all of it, and a second more for every frame. begin is not called for a job that is over.
-export async function runCode({ code, size, fixed = false, fps, frames = 'all', share = false, wantSound = true, knobs = {}, uses = async () => ({}), begin = async () => {}, each = async () => {}, signal, patience = 30_000, longest = 30 * 60_000 }) {
+export async function runCode({ code, size, fixed = false, fps, frames = 'all', share = false, also = [], wantSound = true, knobs = {}, uses = async () => ({}), begin = async () => {}, each = async () => {}, signal, patience = 30_000, longest = 30 * 60_000 }) {
   const browser = findBrowser() ?? fail('drawing needs Microsoft Edge or Google Chrome on this computer');
   takeAway();
   const folder = mkdtempSync(join(tmpdir(), `${HOME}${process.pid}-`));
@@ -159,7 +159,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         if (!Array.isArray(named) || named.join() !== Object.keys(knobs).join()) fail('knobs has to be written out in the code itself, in plain values: export const knobs = { skin: "#e8a04c", tall: 0.45 }');
         const count = Math.max(1, Math.round(seconds * fps));
         Object.assign(result, { w, h, seconds, clear: film.clear === true, pictures: !!draw, ownSize: !!own });
-        const list = !draw || frames === null ? [] : frames === 'all' ? Array.from({ length: count }, (_, f) => f) : [...new Set(frames.map((f) => Math.max(0, Math.min(count - 1, share ? Math.round(f * (count - 1)) : f))))];
+        const list = !draw || frames === null ? [] : frames === 'all' ? Array.from({ length: count }, (_, f) => f) : [...new Set([...frames.map((f) => (share ? Math.round(f * (count - 1)) : f)), ...also.map((f) => Math.round(f * (count - 1)))].map((f) => Math.max(0, Math.min(count - 1, f))))];
         order = new Map(list.map((f, n) => [f, n]));
         more(longest + list.length * 1000);
         const got = names.length ? await work(() => uses(want)) : {};

@@ -514,6 +514,12 @@ describe('the command', { concurrency: 3, skip }, () => {
     assert.match((await run('draw', 'sahne', 'swap', '-c', '#1432c8')).out, /\.jpg/);
     // Several places at once: all of them, or none.
     assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '#111111', '#111111', '#1432c8')).out, /\.jpg/);
+    // The moments one wants to see after it; the others are drawn all the same, for what breaks there.
+    const at = await run('draw', '--at', '0,0.2', 'sahne', 'swap', '#1432c8', '#1432c8');
+    assert.match(at.out, /the moments asked for/);
+    const breaks = await run('draw', '--at', '0', 'sahne', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { if (t > 0) yok3();');
+    assert.match(breaks.err, /yok3[\s\S]*not kept/);
+    assert.match((await run('draw', '--at', '0', 'sahne')).err, /--at/);
     assert.match((await run('draw', 'sahne', 'swap', '#1432c8', '#222222', 'yok', 'x')).err, /^error: change 2 of 2: that is not in the code[\s\S]*None of them was made/);
     assert.match((await run('draw', 'sahne', 'code')).out, /#1432c8/);
     assert.match((await run('draw', 'dik', 'like', 'sahne', '180x320')).out, /dik {2}1\.00s {2}180x320[\s\S]*\.jpg/);

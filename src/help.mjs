@@ -685,13 +685,14 @@ contrast; from 4.5 on small words can be read, from 3 on large ones.
   kurgu palette logo
   kurgu palette c3`,
 
-  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' ['<old>' '<new>' ...] | set <knob>=<value> ... | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>]
+  draw: `kurgu draw <name> '<code>' [-f <file>] | swap '<old>' '<new>' ['<old>' '<new>' ...] | set <knob>=<value> ... | like <drawing> <size> | look [<time> ...] | make | code   [--w <pixels>] [--at <times>]
 
 Scenes that no camera filmed, and music: you write JavaScript, kurgu draws it frame by frame and the film becomes a source like any
 other. The code runs in a closed area: no internet, no files, no other program. It is kept in cizim/<name>.js; a name has at most 24 letters.
   kurgu draw                       the drawings there are, and which changed since they were made
   kurgu draw masal '<code>'        writes the code (or -f masal.js) and shows five moments of it
   kurgu draw masal swap 'a' 'b'    puts b where a stands, which has to be there exactly once, and shows it
+  kurgu draw --at 0.5,2 masal swap 'a' 'b'   the same, and shows these seconds; --at stands before the name
   kurgu draw masal                 shows five moments, and its knobs as they are set
   kurgu draw masal set ten=#ff0000 boy=0.6   turns its knobs and shows it; the code stays as it is. The user can do the same in the window
   kurgu draw masal look 0 1.5 3    shows these seconds

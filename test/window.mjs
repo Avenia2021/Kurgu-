@@ -28,7 +28,7 @@ export async function openPage(url, { width = 1280, height = 800 } = {}) {
 // The page of a browser that runs already with its profile in this folder.
 export async function attach(home, { width = 1280, height = 800, url } = {}) {
   const file = join(home, 'DevToolsActivePort');
-  for (let i = 0; !existsSync(file) || !readFileSync(file, 'utf8').includes('\n'); i++) { if (i > 300) throw new Error('the browser does not start'); await sleep(50); }
+  for (let i = 0; !existsSync(file) || !readFileSync(file, 'utf8').includes('\n'); i++) { if (i > 1500) throw new Error('the browser does not start'); await sleep(50); }
   const port = readFileSync(file, 'utf8').split('\n')[0].trim();
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);

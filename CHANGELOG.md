@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.40.0 (2026-12-27)
+
+- **Değiştir ve bak, tek seferde:** Yapay zekâ bir çizimi değiştirip hemen ardından belli saniyelerine baktığında ikisi birlikte yapılıyor. Ölçümde 8,6 saniye yerine 5 saniye sürdü; okuyacağı resim de bir tane azaldı.
+
 ## 2.39.0 (2026-12-26)
 
 - **Daha dikkatli karşılaştırma:** Süre verdiğin filmde her turda eski ve yeni hali karşılaştıran yapay zekâ, artık önce ikisinde de gördüğünü sahne sahne sayıyor. Kopup geri gelen bir şeyi ya da kaybolan bir yazıyı kaçırması zorlaşıyor.

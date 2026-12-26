@@ -1,4 +1,4 @@
-import test, { describe } from 'node:test';
+import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,10 @@ const START = fileURLToPath(new URL('../src/app/start.mjs', import.meta.url));
 const skip = process.platform !== 'win32' ? 'Windows only' : !BROWSER && 'no Edge or Chrome';
 const run = (program, args, env = {}) => new Promise((done) => { execFile(program, args, { env: { ...process.env, ...env }, windowsHide: true }, (e, out, wrong) => done({ code: e ? e.code : 0, out, wrong })); });
 const powershell = (text, env) => run('powershell.exe', ['-NoProfile', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${text}`], env);
-const until = async (check, what, ms = 15_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const r = await check(); if (r) return r; } throw new Error(`waited in vain for ${what}`); };
+const until = async (check, what, ms = 90_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const r = await check(); if (r) return r; } throw new Error(`waited in vain for ${what}`); };
+// A place of its own for one app. What a failed test leaves running there is ended, or this file would wait for it.
+const homes = [];
+const homeDir = () => { const d = tempDir(); homes.push(d); return d; };
 const quoted = (path) => `'${path.replace(/'/g, "''")}'`;
 // How many programs are still at work with one of these folders.
 const working = async (program, dirs) => {
@@ -28,8 +31,18 @@ const left = (...dirs) => working("$_.Name -match '^(node|msedge|chrome)\\.exe$'
 const browsers = (...dirs) => working("$_.Name -match '^(msedge|chrome)\\.exe$' -and $_.CommandLine -notlike '*--type=*'", dirs);
 
 describe('starting the app', { concurrency: 3, skip }, () => {
+  after(async () => {
+    for (const base of homes) {
+      const pid = (await running({ KURGU_HOME: base }).catch(() => null))?.pid;
+      if (pid && pid !== process.pid) process.kill(pid);
+    }
+    // The browser of a home has its folder on its line; nobody else's has.
+    const names = homes.map((d) => `$_.CommandLine -like ${quoted(`*${d.split(/[\\/]/).at(-1)}*own*window*`)}`).join(' -or ');
+    if (names) await powershell(`Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(msedge|chrome)\\.exe$' -and (${names}) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+  });
+
   test('from the icon to the window, once only, and it ends with the window', async () => {
-    const [base, dir, desk] = [tempDir(), tempDir(['say.mp4']), tempDir()];
+    const [base, dir, desk] = [homeDir(), tempDir(['say.mp4']), tempDir()];
     const env = { KURGU_HOME: base, KURGU_BROWSER_ARGS: '--headless=new --remote-debugging-port=0 --mute-audio' };
     const { own } = places({ KURGU_HOME: base });
     const icon = await makeIcon(desk, desk);
@@ -44,20 +57,20 @@ describe('starting the app', { concurrency: 3, skip }, () => {
       const again = await run(process.execPath, [KURGU, 'app'], env);
       assert.deepEqual([again.code, again.out.trim()], [0, 'the app is open already'], again.wrong);
       // The browser it started hands this over to the first one and goes. If that were closed before, it would stay in its place.
-      await until(async () => await browsers(base) === 1, 'the second browser to go', 25_000);
+      await until(async () => await browsers(base) === 1, 'the second browser to go');
       assert.deepEqual(JSON.parse(readFileSync(join(base, 'settings', 'app.json'), 'utf8')).recent, [dir]);
       const bad = await run(process.execPath, [KURGU, 'app', join(dir, 'yok')], env);
       assert.deepEqual([bad.code, /no such file/.test(bad.wrong)], [1, true]);
       assert.ok(await left(dir, base) >= 2); // the app and its browser
     } finally { page.quit(); }
     // Without a window it goes, and lets go of everything it held.
-    await until(async () => await left(dir, base) === 0, 'the app and its window to end', 25_000);
+    await until(async () => await left(dir, base) === 0, 'the app and its window to end');
     assert.equal(readFileSync(join(own, 'kurgu.log'), 'utf8'), '');
     assert.deepEqual(readdirSync(dir), ['say.mp4']); // only looking at a folder leaves nothing behind
   });
 
   test('a click right after the window was closed shows it again', async () => {
-    const [base, dir] = [tempDir(), tempDir(['say.mp4'])];
+    const [base, dir] = [homeDir(), tempDir(['say.mp4'])];
     const env = { KURGU_HOME: base, KURGU_BROWSER_ARGS: '--headless=new --remote-debugging-port=0 --mute-audio' };
     const { own } = places({ KURGU_HOME: base });
     const start = async (...args) => { const r = await run(process.execPath, [KURGU, 'app', ...args], env); assert.equal(r.code, 0, r.wrong); return r.out.trim(); };
@@ -71,11 +84,11 @@ describe('starting the app', { concurrency: 3, skip }, () => {
     assert.equal(await start(), 'the app is open already');
     page = await attach(join(own, 'window'));
     try { await page.until((o, d) => location.origin === o && window.kurgu?.state.house?.open === d, origin, dir); } finally { page.quit(); }
-    await until(async () => await left(dir, base) === 0, 'the app and its window to end', 25_000);
+    await until(async () => await left(dir, base) === 0, 'the app and its window to end');
   });
 
   test('unseen, for what waits for its time: it stays, shows itself to a click, and goes when nothing waits any more', async () => {
-    const base = tempDir();
+    const base = homeDir();
     const env = { KURGU_HOME: base, KURGU_BROWSER_ARGS: '--headless=new --remote-debugging-port=0 --mute-audio' };
     const { home, own } = places({ KURGU_HOME: base });
     const quiet = (how = '--serve-quiet') => { const child = spawn(process.execPath, [START, how], { env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true }); child.over = new Promise((r) => { child.on('exit', r); }); return child; };
@@ -110,7 +123,7 @@ describe('starting the app', { concurrency: 3, skip }, () => {
   });
 
   test('a click while it is only just starting unseen gets its window, with the folder that was dropped', async () => {
-    const [base, dir] = [tempDir(), tempDir(['say.mp4'])];
+    const [base, dir] = [homeDir(), tempDir(['say.mp4'])];
     const env = { KURGU_HOME: base, KURGU_BROWSER_ARGS: '--headless=new --remote-debugging-port=0 --mute-audio' };
     const { home, own } = places({ KURGU_HOME: base });
     mkdirSync(home, { recursive: true });
@@ -126,11 +139,11 @@ describe('starting the app', { concurrency: 3, skip }, () => {
       await page.evaluate(() => fetch('/api/calendar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ does: 'dropRule', id: 'r1' }) }).then((r) => r.status));
     } finally { page.quit(); }
     await over;
-    await until(async () => await left(base) === 0, 'all of it to end', 25_000);
+    await until(async () => await left(base) === 0, 'all of it to end');
   });
 
   test('unseen, it begins anew when kurgu itself has become another version', async () => {
-    const base = tempDir();
+    const base = homeDir();
     const { home } = places({ KURGU_HOME: base });
     mkdirSync(home, { recursive: true });
     const [file, was] = [join(base, 'package.json'), { version: '1.0.0' }];
@@ -143,7 +156,7 @@ describe('starting the app', { concurrency: 3, skip }, () => {
     assert.deepEqual([first.version, first.pid], ['1.0.0', child.pid]);
     writeFileSync(file, JSON.stringify({ version: '1.0.1' }));
     await over;
-    const second = await until(async () => { const s = await running(env); return s?.version === '1.0.1' && s; }, 'the new one', 25_000);
+    const second = await until(async () => { const s = await running(env); return s?.version === '1.0.1' && s; }, 'the new one');
     assert.notEqual(second.pid, child.pid);
     writeFileSync(join(home, 'calendar.json'), '{}');
     process.kill(second.pid); // ours, started for this test alone

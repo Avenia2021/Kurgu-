@@ -272,7 +272,9 @@ function overSquares(data, w) {
 // times: like everywhere, 1.5 or 45f.
 // knobs: other values for its settings, which are only tried.
 const beside = ({ over }) => (over.length ? [`  words run over the edge of what they stand on: ${over.map((t) => `"${t}"`).join(', ')}; on a sign or a paper write them with k.say and its box. If they are meant to stand in front of it, leave them`] : []);
-export async function look(dir, given, { times, w, signal, knobs: tried } = {}) {
+const FIVE = [0, 0.25, 0.5, 0.75, 1];
+// tested: with times, the five moments are drawn too, unseen: what a change has broken there is to come out now.
+export async function look(dir, given, { times, w, signal, knobs: tried, tested = false } = {}) {
   const p = openProject(dir);
   const name = checkName(p, given);
   const code = codeOf(p, name);
@@ -283,14 +285,14 @@ export async function look(dir, given, { times, w, signal, knobs: tried } = {}) 
   const isStill = !times && !!postSize(p, name);
   const raw = p.at(`draw.${process.pid}.raw`);
   let frames = [];
-  let shape = null;
+  let [shape, seen] = [null, null];
   try {
     writeFileSync(raw, '');
     // How long it is, only the code knows; so five moments are asked for as parts of it.
     const r = await runCode({
-      code, ...sizeOf(p, name), fps, frames: wanted ?? (isStill ? [MIDDLE] : [0, 0.25, 0.5, 0.75, 1]), share: !times, wantSound: false, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
-      begin: async (s) => { shape = s; },
-      each: async (f, data) => { frames.push(f); writeFileSync(raw, shape.clear ? overSquares(data, shape.w) : data, { flag: 'a' }); },
+      code, ...sizeOf(p, name), fps, frames: wanted ?? (isStill ? [MIDDLE] : FIVE), share: !times, also: wanted && tested ? FIVE : [], wantSound: false, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
+      begin: async (s) => { shape = s; seen = wanted && new Set(wanted.map((f) => Math.max(0, Math.min(s.count - 1, f)))); },
+      each: async (f, data) => { if (seen && !seen.has(f)) return; frames.push(f); writeFileSync(raw, shape.clear ? overSquares(data, shape.w) : data, { flag: 'a' }); },
     });
     if (!r.pictures) return { lines: [`${name}  ${r.seconds.toFixed(2)}s  sound alone; hear it with make, then kurgu look ${name} --sound`] };
     const is = [changedIn(knobs), [...job.pieces.keys()].map((id) => pieceIs(p, id))];
