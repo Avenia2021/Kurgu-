@@ -3,6 +3,12 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.35.0 (2026-12-26)
+
+- **Yerin sesi:** Çizimlere altta sürüp giden hazır ortam sesi geldi (`k.bed`): rüzgâr, sokak, gece, oda, yağmur, ateş.
+- **Kesik kesik ses söylenir:** `review`, tek tek kısa ama toplamı filmin üçte birini bulan sessizlikleri saniyeleriyle söyler.
+- **Çizime kamera öğüdü yok:** `review` elle çizilmiş sahneye artık "titriyor, sabitle" ya da "rengi kaymış" demez.
+
 ## 2.34.0 (2026-12-26)
 
 - **Geri gelen şeyler görülür:** Bir sahnede koparılan, yenen ya da silinen şey sonraki sahnede yerine gelmişse filmi izleyen bunu artık söyler. İzleyen, kusurlardan önce her sahnede ne gördüğünü sayarak yazar.

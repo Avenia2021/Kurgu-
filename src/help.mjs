@@ -734,6 +734,8 @@ carried from one to the next. There is no page, so no document: another canvas i
                          at 2 to 2.2 times as near with x, y in the middle, from 4 on it travels 0.8 seconds. Draw the place and who is in it inside,
                          k.finish, words and a score after it. A piece that is seen from near needs a larger size of its own, or it is soft
   k.sfx(a, 'hop', 3.2, 0.8)   in sound(): hop land coin thud creak crunch paper win lose meow, at this second
+  k.bed(a, 'wind', { from: 0, to: 4, vol: 1 })   what the place sounds like all the time, under everything else: wind street night room rain fire.
+                         Without it every pause between two sounds is a hole. Give scenes of one place the same bed, all through
   k.tune(a, 'C4 E4 G4 - C5:2', { from: 0, beat: 0.25, vol: 0.4, type: 'triangle' })   a melody; - is a rest, :2 lasts two beats
   k.piece('adam', { t, x: 0.3, y: 0.9, h: 0.6, turn: 1, knobs: { ten: '#3a7' } })   another drawing, live, at second t of its own: x, y is the middle of its
                          lower edge, h how high its whole picture is, both parts of the frame like at and tall; with

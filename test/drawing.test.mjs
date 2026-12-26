@@ -15,6 +15,7 @@ import { unknown } from '../src/studio.mjs';
 import { tidy } from '../src/cache.mjs';
 import { openProject } from '../src/project.mjs';
 import { removeSource } from '../src/remove.mjs';
+import { review } from '../src/review.mjs';
 import { tempDir } from './helpers.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -469,6 +470,30 @@ export function sound(a, k) { all.forEach((n, i) => k.sfx(a, n, i + 0.1)); k.tun
     for (let i = 0; i < 11; i++) { assert.ok(peak(i, i + 0.09) < 0.01, `${i} begins too early`); assert.ok(peak(i + 0.1, i + 0.9) > 0.05, `${i} is not heard: ${peak(i + 0.1, i + 0.9)}`); }
     await write(dir, 'yok', 'export const film = { seconds: 1 }; export function sound(a, k) { k.sfx(a, "vuu", 0); }');
     await refused(make(dir, 'yok'), /no sound "vuu" \(hop, land/);
+  });
+  test('the sound of a place lies under a scene without a hole, and never as loud as what happens in it', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'yer', `export const film = { seconds: 12 }; const all = ['wind', 'street', 'night', 'room', 'rain', 'fire'];
+export function sound(a, k) { all.forEach((n, i) => k.bed(a, n, { from: i * 2, to: i * 2 + 1.5 })); }`);
+    await make(dir, 'yer');
+    const pcm = ffmpegNow(['-i', join(dir, 'cizim', 'yer.wav'), '-ac', '1', '-ar', '16000', '-f', 's16le', '-']);
+    const level = (from, to) => { let [n, sum] = [0, 0]; for (let i = Math.round(from * 16000); i < to * 16000; i++) { sum += (pcm.readInt16LE(i * 2) / 32768) ** 2; n++; } return 10 * Math.log10(sum / n + 1e-10); };
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 15; j++) { const v = level(i * 2 + j / 10 + 0.005, i * 2 + (j + 1) / 10 - 0.005); assert.ok(v > -48 && v < -20, `${i} at ${j / 10}: ${v.toFixed(1)} dB`); }
+      assert.ok(level(i * 2 + 1.55, i * 2 + 1.95) < -70, `${i} goes on after its end`);
+    }
+    await write(dir, 'yok', 'export const film = { seconds: 1 }; export function sound(a, k) { k.bed(a, "deniz"); }');
+    await refused(make(dir, 'yok'), /k\.bed: no place "deniz" \(wind, street/);
+  });
+  // Its colours were chosen and its shaking was written: advice for a camera spoiled films that were drawn.
+  test('review does not tell a drawing to hold still, or to have other colours', async () => {
+    const dir = await project('say.mp4');
+    await write(dir, 'soluk', `export const film = { seconds: 3 }; export function draw(x, t, k) { x.fillStyle = '#5f8a5c'; x.fillRect(0, 0, k.w, k.h);
+  x.translate(6 * k.noise(t * 9), 6 * k.noise(t * 9, 5)); for (let i = 0; i < 60; i++) { x.fillStyle = i % 2 ? '#6a9666' : '#557d52'; x.fillRect(k.w * (0.5 + 0.5 * k.noise(i, 3)), k.h * (0.5 + 0.5 * k.noise(i, 8)), 40, 30); } }`);
+    await make(dir, 'soluk');
+    await edit(dir, 'add soluk');
+    const { lines } = await review(openProject(dir));
+    assert.doesNotMatch(lines.join('\n'), /flat|leans|pale|shaky|trembles|blurred|steady/);
   });
 });
 

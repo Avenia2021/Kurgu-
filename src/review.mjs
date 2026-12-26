@@ -20,6 +20,7 @@ import { steadiedOf, Unmeasured } from './steady.mjs';
 import { bandOf, meet, prepareText } from './text.mjs';
 import { clipStarts, isContinuous, melting, seenParts } from './timeline.mjs';
 import { UserError } from './errors.mjs';
+import { isDrawn, originOf } from './project.mjs';
 import { fmt } from './timeparse.mjs';
 import { toneOf } from './tone.mjs';
 
@@ -27,6 +28,8 @@ import { toneOf } from './tone.mjs';
 const [FRAMES, MENDS, THOUGHTS] = [24, 8, 12];
 // Quieter than this nothing is heard, dB.
 const SILENT = -55;
+// So much of a video may be silent in short pieces before it sounds as if it broke off.
+const BROKEN = 0.3;
 // What is seen for less than so many seconds flashes by, and is told as that.
 const FLASH = 0.3;
 
@@ -39,6 +42,8 @@ const middle = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
 // ---- what is seen and heard
 
 const PLAIN = { zoom: 1 };
+// What was drawn has the colours and the movement somebody wrote: no advice for a camera.
+const wasDrawn = (p, id) => { const of = originOf(p, id); return !!p.sources[of] && isDrawn(p, of); };
 const framed = (a, b) => ['fit', 'x', 'y', 'zoom', ...SHAPES].every((k) => (a[k] ?? PLAIN[k] ?? 0) === (b[k] ?? PLAIN[k] ?? 0));
 
 // The timeline cut up where the picture changes: shots, each made of parts { c, s, a, b, from, to }, a clip or a picture
@@ -133,8 +138,14 @@ function silences({ state, silent, mute, end, fps }, begun) {
   if (mute) return [{ text: 'there is no sound at all; music or a voice would help: kurgu ingest <file>, then music <name>' }];
   const from = begun[0]?.at[1] ?? 0;
   const holes = silent.map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b - a >= 2 * fps);
-  if (!holes.length) return [];
   const t = (f) => fmt(f, fps);
+  if (!holes.length) {
+    // None is long, but together they are much of the video. Pauses in what is said are less than that.
+    const short = silent.map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b - a >= 0.45 * fps);
+    const sum = short.reduce((n, [a, b]) => n + b - a, 0);
+    if (short.length < 3 || sum < BROKEN * end) return [];
+    return [{ at: short[0], all: short, text: `the sound breaks off again and again: nothing is heard for ${seconds(sum / fps)}s of ${seconds(end / fps)}s (${some(short.map(([a, b]) => `${t(a)}-${t(b)}`), 6)}); music, or the sound of the place (in a drawing k.bed), would lie under all of it` }];
+  }
   const last = state.music.filter((m) => !isOff(m)).map((m) => ({ id: m.id, at: m.at + m.out - m.in })).find((m) => holes.at(-1)[1] >= end - 1 && Math.abs(m.at - holes.at(-1)[0]) <= fps);
   return [{ at: holes[0], text: `nothing is heard at ${some(holes.map(([a, b]) => `${t(a)}-${t(b)}`), 5)}${last ? `; ${last.id} ends at ${t(last.at)}, before the video does` : ''}; music, or the sound of the place, would carry over that` }];
 }
@@ -312,9 +323,10 @@ function futile(p, clip) {
   try { const found = steadiedOf(p, p.state, [clip], 10); return !found || steadiness(found.was) >= STILL; } catch (e) { if (e instanceof Unmeasured) return false; throw e; }
 }
 
-function faults({ p, shots, fps }) {
+function faults({ p, played, shots, fps }) {
   const [bad, seen] = [new Map([['blurred', new Map()], ['shaky', new Map()]]), new Map()];
   for (const { c, s: { sight, meta }, a, b, from, to } of shots.filter((x) => x.to - x.from >= FLASH * fps).flatMap((x) => x.parts)) {
+    if (wasDrawn(played, c.src)) continue;
     seen.set(c, (seen.get(c) ?? 0) + to - from);
     const still = meta.kind === 'image';
     for (const { name, all, spans } of troublesIn(sight, ...(still ? [0, 1] : momentsIn(sight, fps, a, b)))) {
@@ -349,10 +361,10 @@ function faults({ p, shots, fps }) {
 // Clips that were held in the hand: not so bad that it hurts, but it is seen, and it can be taken out.
 // A camera on a gimbal has 96 and more, one that lies quietly in two hands 85 to 90.
 const TREMBLING = 80;
-function handheld({ p, shots, fps }) {
+function handheld({ p, played, shots, fps }) {
   const seen = new Map();
   for (const { c, s: { sight, meta }, a, b, from, to } of shots.filter((x) => x.to - x.from >= FLASH * fps).flatMap((x) => x.parts)) {
-    if (meta.kind === 'image' || c.steady) continue;
+    if (meta.kind === 'image' || c.steady || wasDrawn(played, c.src)) continue;
     const it = seen.get(c) ?? seen.set(c, { spans: [], shake: [] }).get(c);
     const moments = momentsIn(sight, fps, a, b);
     it.spans.push([from, to]);
@@ -392,7 +404,7 @@ async function light(x, doubled) {
   const starts = clipStarts(state);
   const at = (id) => { const i = state.clips.findIndex((c) => c.id === id); if (i >= 0) return [starts[i], starts[i] + state.clips[i].out - state.clips[i].in]; const o = state.overs.find((x) => x.id === id); return o && [o.start, Math.min(o.end, end)]; };
   // What nobody can help is not worth a line, and one recording has one: the operation is for all that comes from it.
-  const own = rows.filter((r) => r.about.includes(`: ${r.op} `)).map((r) => ({ src: r.src, at: at(r.id), text: `${r.id}: ${r.about}` }));
+  const own = rows.filter((r) => r.about.includes(`: ${r.op} `) && !wasDrawn(x.played, r.src)).map((r) => ({ src: r.src, at: at(r.id), text: `${r.id}: ${r.about}` }));
   const things = [...state.clips, ...state.overs];
   for (const same of Map.groupBy(rows.filter((r) => r.about === 'black'), (r) => r.src).values()) {
     const list = same.map((r) => things.find((c) => c.id === r.id));

@@ -204,7 +204,7 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 - Whoever or whatever comes again, in another scene or another film, is a drawing of its own: \`clear: true\`, a size it fills, knobs for its colours, its size and
   what it does. Make it, too, so that the user finds it on the left under "Çizim" and can change it. Scenes take it with \`uses\` and \`k.piece\`.
 - With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.cut, k.say, k.figure, k.hand, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
-- What moves is heard. A drawn scene has a sound() of its own, with k.sfx, k.tune or notes of yours, at the very second it is seen. A film of drawings
+- What moves is heard. A drawn scene has a sound() of its own, with k.sfx, k.tune or notes of yours, at the very second it is seen, and under them k.bed, the sound of the place, from the first frame to the last. A film of drawings
   without any sound is not done.
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is
   open again, a colour turns cold). If there has to be a cut, the second begins with exactly the numbers the first ends with; compare the two frames.
@@ -264,7 +264,7 @@ export function draw(x, t, k) {
   // Below, where it covers nobody, and long enough to be read twice.
   if (t > 1.3) k.say(x, 'Yine mi ben?', { at: [0.44, 0.92], size: 0.13 * k.go(t, 1.3, 1.6, 'back') });
 }
-export function sound(a, k) { k.tune(a, 'C3 - G3 - A3 - G3 -', { beat: 0.3, vol: 0.2 }); k.sfx(a, 'creak', 1.2, 0.7); for (let i = 0; i < 3; i++) { k.sfx(a, 'hop', 2 + i * 0.7); k.sfx(a, 'land', 2.65 + i * 0.7); } }
+export function sound(a, k) { k.bed(a, 'room'); k.tune(a, 'C3 - G3 - A3 - G3 -', { beat: 0.3, vol: 0.2 }); k.sfx(a, 'creak', 1.2, 0.7); for (let i = 0; i < 3; i++) { k.sfx(a, 'hop', 2 + i * 0.7); k.sfx(a, 'land', 2.65 + i * 0.7); } }
 \`\`\`
 `;
 

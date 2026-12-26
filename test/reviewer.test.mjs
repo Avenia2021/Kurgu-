@@ -210,6 +210,12 @@ describe('review', { concurrency: 2 }, () => {
     assert.match(r.lines.at(-1), /^the rest could not be looked at: /);
   });
 
+  test('sound that breaks off again and again is named, the pauses of somebody who speaks are not', async () => {
+    const of = (when) => filmed([['bir', [slow(1, { seconds: 3 }), slow(2, { seconds: 3 }), slow(3, { seconds: 3 })], tone(when, 9)]], { ops: 'add bir' });
+    assert.match(told(await review(await of('lt(mod(t,1.5),0.8)')), /heard/).join('|'), /^0\.8\d the sound breaks off again and again: nothing is heard for 4\.\ds of 9\.0s \(0\.8\d-1\.\d\d .*\); [^|]*k\.bed[^|]*$/);
+    assert.deepEqual(told(await review(await of('lt(mod(t,3),2.4)')), /heard/), []);
+  });
+
   test('what it sounds like: holes, music that ends too soon, no sound at all, music over a voice', async () => {
     const p = await filmed([['bir', [slow(1, { seconds: 3 }), slow(2, { seconds: 4 }), slow(3, { seconds: 3 })], tone('lt(t,3)+gte(t,7)', 10)]], { files: ['sarki.wav'], ops: 'add bir' });
     assert.deepEqual(told(await review(p), /heard/), ['3.00 nothing is heard at 3.00-7.00; music, or the sound of the place, would carry over that']);

@@ -353,6 +353,38 @@ export function craft(k, tell = null) {
     if (!Object.hasOwn(SOUNDS, name)) throw new Error(`k.sfx: no sound "${name}" (${Object.keys(SOUNDS).join(', ')})`);
     if (at >= 0 && at < k.seconds) SOUNDS[name](a, out(a, vol), at);
   };
+  // What a place sounds like while nothing happens: noise that never ends, each band [kind, Hz, Q, loudness, how much it swells],
+  // and small things in it. It begins and ends at once, so that two scenes of one place join without a dip.
+  const PLACES = {
+    wind: { bands: [['bandpass', 420, 0.9, 0.16, 0.6], ['bandpass', 1300, 1.4, 0.05, 0.8]], sway: 0.45 },
+    street: { bands: [['lowpass', 320, 0.5, 0.2, 0.35], ['bandpass', 900, 0.6, 0.05, 0.4]], sway: 0.15 },
+    night: { bands: [['lowpass', 500, 0.5, 0.07, 0.2]], every: 0.62, thing: (a, o, at, r) => { for (let i = 0; i < 3; i++) voice(a, o, { from: 4100 + 250 * r, at: at + i * 0.045, long: 0.04, vol: 0.02 + 0.015 * r, attack: 0.012 }); } },
+    room: { bands: [['lowpass', 420, 0.5, 0.09, 0.12], ['bandpass', 1500, 0.7, 0.012, 0.2]], sway: 0.05 },
+    rain: { bands: [['highpass', 1400, 0.5, 0.045, 0.15], ['bandpass', 600, 0.6, 0.05, 0.25]], every: 0.09, thing: (a, o, at, r) => rustle(a, o, { at, long: 0.03, vol: 0.05 + 0.12 * r, low: 1500 + 2500 * r, high: 6000, seed: 1 + Math.floor(r * 999) }) },
+    fire: { bands: [['lowpass', 380, 0.5, 0.17, 0.4], ['bandpass', 1100, 0.7, 0.03, 0.5]], sway: 0.2, every: 0.17, thing: (a, o, at, r) => { if (r > 0.35) rustle(a, o, { at, long: 0.025, vol: 0.5 * r, low: 900, high: 5200, seed: 1 + Math.floor(r * 999) }); } },
+  };
+  const bed = (a, name, { from = 0, to = k.seconds, vol = 1 } = {}) => {
+    if (!Object.hasOwn(PLACES, name)) throw new Error(`k.bed: no place "${name}" (${Object.keys(PLACES).join(', ')})`);
+    const [start, end] = [Math.max(0, from), Math.min(k.seconds, to)];
+    if (!(end > start)) return;
+    const { bands, sway = 0, every, thing } = PLACES[name];
+    const g = out(a, 0);
+    g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(vol, start + 0.01); g.gain.setValueAtTime(vol, Math.max(start + 0.01, end - 0.01)); g.gain.linearRampToValueAtTime(0, end);
+    const [b, r] = [a.createBuffer(1, 5 * a.sampleRate, a.sampleRate), chance(name.length * 31 + name.charCodeAt(0))];
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
+    bands.forEach(([type, hz, q, loud, swell], n) => {
+      const [s, f, v] = [a.createBufferSource(), a.createBiquadFilter(), a.createGain()];
+      s.buffer = b; s.loop = true; f.type = type; f.Q.value = q;
+      for (let at = start; at < end + 0.25; at += 0.25) {
+        const [x, y] = [k.noise(at * 0.7, n * 9 + 3), k.noise(at * 0.5, n * 9 + 50)];
+        const put = at === start ? 'setValueAtTime' : 'linearRampToValueAtTime';
+        f.frequency[put](hz * (1 + sway * x), at); v.gain[put](loud * (1 + swell * y), at);
+      }
+      s.connect(f); f.connect(v); v.connect(g); s.start(start, n * 1.7); s.stop(end + 0.02);
+    });
+    if (thing) for (let at = start + every * r(); at < end - 0.15; at += every * (0.5 + r())) thing(a, g, at, r());
+  };
   // 'C4 E4 G4 - C5:2': one after the other, - is a rest, :2 lasts two beats.
   const tune = (a, notes, { from = 0, beat = 0.25, vol = 0.5, type = 'triangle' } = {}) => {
     const g = out(a, vol);
@@ -366,5 +398,5 @@ export function craft(k, tell = null) {
     }
     return at;
   };
-  return { paper, cut, say, figure, hand, hop, shake, camera, eyes, finish, sfx, tune };
+  return { paper, cut, say, figure, hand, hop, shake, camera, eyes, finish, sfx, bed, tune };
 }
