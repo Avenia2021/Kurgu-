@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.36.0 (2026-12-26)
+
+- **Sahne sahne çizim:** Çizilen bir filmin ilk hali taslak gibi kalırsa stüdyo sahneleri tek tek, baştan çizdirir. En çok ChatGPT'nin filmlerine yarar; o filmler daha uzun sürer. Özenle çizilmiş film bu adımı atlar.
+
 ## 2.35.0 (2026-12-26)
 
 - **Yerin sesi:** Çizimlere altta sürüp giden hazır ortam sesi geldi (`k.bed`): rüzgâr, sokak, gece, oda, yağmur, ateş.

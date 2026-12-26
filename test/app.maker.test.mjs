@@ -99,9 +99,26 @@ describe('a film', () => {
   const FIVE = { scenes: ['0-1', '1-2', '2-3', '3-4'].map((at, k) => ({ at, see: `yer ${k}`, from: 'drawn' })) };
   const ONE = `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\nSAY Film`;
   const CAMERA = `${RUN('draw', 'kum', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { k.camera(x, t, [[0, [0.5, 0.5], 1], [1, [0.3, 0.5], 2], [2, [0.7, 0.5], 3]], () => {});')}\n${RUN('draw', 'kum', 'make')}`;
+  // All of it drawn at one go, in a few lines: that one does it again is not enough said, so it is asked for scene by scene.
+  test('that is only sketched is drawn once more, one scene after another', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent, idea }) => {
+    const at = [];
+    told.on = (x) => { if (x.step === 'scenes') at.push(idea().work.scene); };
+    await make();
+    assert.deepEqual(steps(told), ['make', 'scenes', 'critic', 'mend', 'render', 'done']);
+    assert.deepEqual([...new Set(at)], [0, 1, 2, 3]);
+    const asked = sent().map((n) => n.text).filter((t) => /^What there is of the film is a sketch/.test(t));
+    assert.equal(asked.length, 4);
+    asked.forEach((t, k) => { assert.match(t, new RegExp(`only scene ${k + 1} of 4[\\s\\S]*yer ${k}`)); assert.doesNotMatch(t, new RegExp(`yer ${(k + 1) % 4}`)); assert.match(t, /k\.hand/); assert.equal(/scene before/.test(t), k > 0); });
+  }, { idea: FIVE, plan: [['^Make this film', ONE], ['^Look at this film', 'SAY NOTHING']] }));
+  test('that was drawn with care, or has few drawn scenes, is not', { skip: !findBrowser() && 'no Edge or Chrome' }, async () => {
+    const long = ONE.replace('export const film', `// ${'özenle '.repeat(1200)}\\nexport const film`);
+    for (const [idea, plan] of [[FIVE, long], [{ scenes: FIVE.scenes.map((x, k) => (k < 2 ? x : { ...x, from: 'say 0-1' })) }, ONE]]) {
+      await studio(async ({ make, told }) => { await make(); assert.ok(!steps(told).includes('scenes'), steps(told).join()); }, { idea, plan: [['^Make this film', plan], ['^Look at this film', 'SAY NOTHING']] });
+    }
+  });
   test('that looks at one spot although its concept leads through four is not taken for done', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
     await make();
-    assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
+    assert.deepEqual(steps(told), ['make', 'scenes', 'critic', 'mend', 'render', 'done']);
     assert.match(sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t)), /4 drawn scenes[\s\S]*only 1 drawing[\s\S]*k\.camera/);
   }, { idea: FIVE, plan: [['^Make this film', ONE], ['^Look at this film', 'SAY NOTHING'],
     ['^Somebody who saw', `${CAMERA}\nSAY Oldu`]] }));

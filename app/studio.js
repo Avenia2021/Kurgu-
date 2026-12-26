@@ -73,7 +73,7 @@ function list() {
 
 // ---- the concept
 
-const STEPS = [['make', 'Kurguluyor'], ['change', 'İstediğini değiştiriyor'], ['critic', 'Başka bir göz ilk kez izliyor'], ['mend', 'Bulduğu kusurları düzeltiyor'], ['raise', 'Daha iyisini deniyor'], ['weigh', 'İki hali karşılaştırıyor'], ['render', 'Dosyaları hazırlıyor']];
+const STEPS = [['make', 'Kurguluyor'], ['scenes', 'Sahneleri tek tek çiziyor'], ['change', 'İstediğini değiştiriyor'], ['critic', 'Başka bir göz ilk kez izliyor'], ['mend', 'Bulduğu kusurları düzeltiyor'], ['raise', 'Daha iyisini deniyor'], ['weigh', 'İki hali karşılaştırıyor'], ['render', 'Dosyaları hazırlıyor']];
 // The same steps of a post, in its own words.
 const POST_STEPS = [['make', 'Çiziyor'], ['change', 'İstediğini değiştiriyor'], ['critic', 'Başka bir göz telefonda ilk kez görüyor'], ['mend', 'Bulduğu kusurları düzeltiyor'], ['render', 'Görselleri hazırlıyor']];
 const STEP = { think: 'Yeni fikir arıyor', done: 'Bitti', ...Object.fromEntries(STEPS) };
@@ -134,7 +134,7 @@ function answerFor(i) {
   return [];
 }
 const lasts = (min) => (min >= 60 ? `${Math.floor(min / 60)} saat${min % 60 ? ` ${min % 60} dakika` : ''}` : `${min} dakika`);
-const now = (i) => isMade(i) && el('ol', { class: 'steps' }, (isPost(i) ? POST_STEPS : STEPS).filter(([k]) => (i.wishes?.length ? ['change', 'render'] : ['make', 'critic', 'mend', ...(i.effort ? ['raise', 'weigh'] : []), 'render']).includes(k)).map(([k, name], n, all) => {
+const now = (i) => isMade(i) && el('ol', { class: 'steps' }, (isPost(i) ? POST_STEPS : STEPS).filter(([k]) => (i.wishes?.length ? ['change', 'render'] : ['make', ...(state.studio.run.step === 'scenes' ? ['scenes'] : []), 'critic', 'mend', ...(i.effort ? ['raise', 'weigh'] : []), 'render']).includes(k)).map(([k, name], n, all) => {
   const at = all.findIndex(([x]) => x === state.studio.run.step);
   return el('li', { class: n < at ? 'past' : n === at ? 'now' : '' }, name);
 }));

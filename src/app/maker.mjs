@@ -28,11 +28,31 @@ export const programsHere = () => (tools ??= new Promise((done) => {
   child.on('close', (code) => { const [version, ...found] = out.trim().split(/\s+/); done(code || !version ? '' : `Python ${version}${found.length ? ` with ${found.join(', ')}` : ''}, `); });
 }).then((python) => `${python}Node ${process.versions.node}, ffmpeg and ffprobe`));
 
+const drawnScenes = ({ scenes }) => scenes.filter((x) => /\bdrawn\b/i.test(x.from ?? ''));
+// Whoever draws with care writes three to five thousand letters for a scene; a whole film in as many is a sketch.
+const [FEW, SKETCH] = [3, 2000];
 const concept = (root, id) => `The concept (kurgu idea ${id}):\n${formatIdea(root, id).join('\n')}`;
 const again = 'The work on this was cut short. Look with "show" and at your files how far it is, and go on from there; do not begin anew.\n';
 const others = (shapes) => (shapes.length > 1 ? `The film also goes out as ${shapes.slice(1).join(' and ')}: look at it with look tl --as ${shapes[1]}, and arrange a cut of its own (keep ${shapes[1].replace(':', 'x')} --force) if anything is cut off, too small or empty there. If there is such a cut already, it has to be made anew after every change of the film. What a scene is about has to stand whole in it, also in the last one: look at it once more when you are done.` : `The film goes out as ${shapes[0]} and nothing else: make no other shape of it.`);
 const ASKS = {
   make: ({ root, id, idea, free, programs }) => `Make this film, from the beginning to the end. It is to be about ${idea.seconds} seconds long, first in ${idea.shapes[0]}.${idea.shapes.length > 1 ? '' : ` ${others(idea.shapes)}`}\n${free ? `Here are ${programs}.\n` : ''}\n${concept(root, id)}`,
+  scenes: ({ idea }) => {
+    const [all, n] = [drawnScenes(idea), idea.work.scene];
+    const { at, see, sound, say } = all[n];
+    return `What there is of the film is a sketch. Now it is drawn properly, one scene after another. This time it is only scene ${n + 1} of ${all.length}; leave the others alone, they have their turn.
+
+at ${at}
+see: ${see}${sound ? `\nhear: ${sound}` : ''}${say ? `\nsay: ${say}` : ''}
+
+${n ? 'First look at the last picture of the scene before it: this one begins with the same things, as many of them, the same words on them, the same letters and colours.\n' : ''}Write it as a drawing of its own, from nothing, exactly as long as the scene, and look from where the scene says: what it is about fills half of the height of the picture.
+- Every hand is k.hand (with held for what it takes), whoever acts is k.figure, words on a paper or a sign are k.say with a box and stay on it to the end. Never draw a hand or a person with shapes of your own.
+- The place is one that a stranger names at first sight: a street has doors, windows, a kerb, a lamp; a bakery has a counter, loaves, an oven with a fire. Every thing in it is made of
+  several shapes. Put nothing into the picture that has no name in the scene: no dark shape for its own sake.
+- Something moves from the first frame to the last, and what the scene promises is seen to happen: its beginning, the act itself, large, and what comes of it.
+- It sounds: k.bed for the place all through, and every act at the second it is seen.
+- What comes again from other scenes (a sign, a person, a colour, how many are left) looks and stands as it did there.
+Look at five moments of it. Name to yourself the three weakest things in the pictures, mend them with swap, and look again; do that twice. Then make it, and put it on the timeline in place of these seconds: the film stays as long as it was. A sketch no longer shown goes off the timeline.`;
+  },
   mend: ({ root, id, idea }) => `Somebody who saw the film for the first time found this:\n\n${idea.work.faults}\n\nLook at every point yourself. Mend what is right; what is wrong or against the concept, leave. A scene that is called weak is made anew, not only shifted or made shorter: find another picture, another size, a movement, a sound or a drawing that tells it at first sight. Compare the old and the new one, and keep the better. Then go through the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
   raise: ({ root, id, idea }) => `The film is good enough to go out, and there is time left to make it better. ${idea.work.back ? 'Your last changes did not make it better: they were taken back, and it is again as it was before them. ' : ''}Somebody who sees it with fresh eyes says:\n\n${idea.work.faults}\n\nChoose what would change most for somebody who sees the film once on a phone, and do that thoroughly rather than a little of everything: draw or cut the scene anew, look at it several times, and compare it with what was there. A drawn scene that is weak becomes a drawing of its own, written from nothing: its place, its light, its size in the picture, every thing in it made of many shapes so that one knows it at first sight. Moving or recolouring what is there never made a crude scene good. Leave alone what is good. If what you made is not clearly better than before, go on working at it. The film stays as long as it is and tells what the concept tells.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
   change: ({ root, id, idea }) => `The user has seen the finished film and wants this changed:\n\n${idea.wishes.map((w) => `- ${w}`).join('\n')}\n\nDo that, leave the rest as it is, and look at the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
@@ -40,6 +60,7 @@ const ASKS = {
 // What the talk of the film says in place of these; the wishes are the user's own words.
 const SHOWN = {
   make: () => 'Stüdyo: Bu filmi baştan sona kurgula.',
+  scenes: (idea) => `Stüdyo: İlk hali taslak gibi kaldı. Sahneleri tek tek, özenle çiz (${idea.work.scene + 1}/${drawnScenes(idea).length}).`,
   mend: () => 'Stüdyo: Filmi ilk kez izleyen biri kusurlar buldu. Haklı olduklarını düzelt.',
   raise: ({ work }) => `Stüdyo: Film hazır, süre var. Daha iyisini dene (${work.round}. tur).`,
   change: ({ wishes }) => `Stüdyo: Şunları değiştir:\n${wishes.join('\n')}`,
@@ -64,7 +85,7 @@ export function isNothing(text) {
   const said = text.replace(/^\W*SEEN\b[\s\S]*?(?=^\W*(?:FAULTS|WEAK|NOTHING)\b|$(?![\s\S]))/m, '');
   return /\bNOTHING\b/i.test(said) && !said.replace(/\b(?:FAULTS|WEAK|NOTHING)\b|[^\p{L}\p{N}]/giu, '');
 }
-const NEXT = { make: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
+const NEXT = { make: 'critic', scenes: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
 // So often in a row it may come out no better before the time that was given is over.
 const MISSES = 3;
 const PROPOSE = `FAULTS: at most three things that really disturb. WEAK: the two weakest places. BOLD: one change after which people would send this film to a friend: another picture for a scene, a turn nobody expects, a better joke. For each say at which second, why, and exactly what one should see or hear instead, so that it can be made here from the recordings or a drawing. Do not leave the concept. If there is nothing that would make it clearly better, write only the word NOTHING there.`;
@@ -250,14 +271,25 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     if (p.state.music.length || [...p.state.clips, ...p.state.overs].some((c) => c.hear || (!c.mute && all(c.src).audio))) return '';
     return 'Nothing at all is heard in this film, but the concept tells of sounds. Take them out of the recordings, or give the drawings a sound() (k.sfx, k.tune), at the seconds at which things are seen.';
   }
+  const drawnClips = (p) => {
+    const own = new Set(drawings(p).map((d) => d.name));
+    return [...p.state.clips, ...p.state.overs].filter((c) => own.has(originOf(p, c.src)));
+  };
+  // Many drawn scenes, and hardly any code for them. Being told so changed nothing: the scenes are asked for one by one.
+  function sketched(idea) {
+    const asked = drawnScenes(idea).length;
+    if (asked < FEW) return false;
+    const p = openProject(dir);
+    if (!drawnClips(p).length) return false;
+    return drawings(p).reduce((n, d) => n + codeOf(p, d.name).length, 0) < SKETCH * asked;
+  }
   // A concept that leads through many drawn scenes, and a film that stays at one spot. Only whoever looks at the film is told:
   // a version that is better in everything else is not thrown away for it.
-  function oneSpot({ scenes }) {
-    const asked = scenes.filter((x) => /\bdrawn\b/i.test(x.from ?? '')).length;
+  function oneSpot(idea) {
+    const asked = drawnScenes(idea).length;
     if (asked < 4) return '';
     const p = openProject(dir);
-    const own = new Set(drawings(p).map((d) => d.name));
-    const shown = [...p.state.clips, ...p.state.overs].filter((c) => own.has(originOf(p, c.src)));
+    const shown = drawnClips(p);
     const names = [...new Set(shown.map((c) => originOf(p, c.src)))];
     const views = new Set(shown.map((c) => JSON.stringify([originOf(p, c.src), c.zoom, c.x, c.y, c.path]))).size;
     if (!names.length || views * 2 > asked || names.some((n) => /\bk\.camera\s*\(/.test(codeOf(p, n)))) return '';
@@ -322,11 +354,13 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const said = await ask(step, `${begun ? (post ? againPost : again) : ''}${post ? POST_ASKS[step]({ root, id, idea }) : ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${seen}`, (post ? POST_SHOWN : SHOWN)[step](idea));
         if (step === 'raise') { await next('weigh', { claims: said.slice(0, 1500), chosen: said.replace(/\s+/g, ' ').trim().slice(0, 300) }); continue; }
         if (post ? !drawn() : !clips()) throw trouble('film', post ? 'Hiç görsel çizilmedi.' : 'Çizelge boş kaldı.');
+        if (step === 'make' && !post && sketched(idea)) { await next('scenes', { scene: 0 }); continue; }
+        if (step === 'scenes' && idea.work.scene + 1 < drawnScenes(idea).length) { await next('scenes', { scene: idea.work.scene + 1 }); continue; }
         // What somebody found is looked at once more when it is mended; mending spoils things, too. Once is enough for a film, a post is seen in a moment.
         const { found, twice, thrice } = idea.work;
         const more = step === 'mend' && found && (!twice || (post && !thrice));
         // What can be measured is measured again before the film goes out; it gets one more chance.
-        const left = step !== 'make' && !more && !idea.work.last ? (post ? (await pictures()).faults : [notMade(), silent(idea)].filter(Boolean)).join('\n\n') : '';
+        const left = !['make', 'scenes'].includes(step) && !more && !idea.work.last ? (post ? (await pictures()).faults : [notMade(), silent(idea)].filter(Boolean)).join('\n\n') : '';
         await next(more ? 'critic' : left ? 'mend' : NEXT[step], { ...(more ? { twice: true, ...(twice ? { thrice: true } : {}) } : {}), ...(left ? { last: true, faults: left } : {}), said: said.slice(0, 1500) });
       }
     }
