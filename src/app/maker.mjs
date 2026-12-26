@@ -103,13 +103,15 @@ const POST_SHOWN = {
 };
 const againPost = 'The work on this was cut short. Look with "draw" which pictures are there already, and go on from there; do not begin anew.\n';
 // Whoever looked found nothing. What they counted before saying so (SEEN) is no fault; an answer that broke off is no praise.
+const beyondSeen = (text) => text.replace(/^\W*SEEN\b[\s\S]*?(?=^\W*(?:FAULTS|WEAK|BOLD|NOTHING)\b|$(?![\s\S]))/m, '');
 export function isNothing(text) {
-  const said = text.replace(/^\W*SEEN\b[\s\S]*?(?=^\W*(?:FAULTS|WEAK|NOTHING)\b|$(?![\s\S]))/m, '');
+  const said = beyondSeen(text);
   return /\bNOTHING\b/i.test(said) && !said.replace(/\b(?:FAULTS|WEAK|NOTHING)\b|[^\p{L}\p{N}]/giu, '');
 }
 const NEXT = { make: 'critic', join: 'critic', scenes: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
 // So often in a row it may come out no better before the time that was given is over.
 const MISSES = 3;
+const COUNT = 'one short line for every scene, from its last picture: what stands there, how many of what can be counted, which words can be read, every shape you cannot name. A number that grows again and words that are gone or back are faults, unless the film shows how it came about.';
 const PROPOSE = `FAULTS: at most three things that really disturb. WEAK: the two weakest places. BOLD: one change after which people would send this film to a friend: another picture for a scene, a turn nobody expects, a better joke. For each say at which second, why, and exactly what one should see or hear instead, so that it can be made here from the recordings or a drawing. Do not leave the concept. If there is nothing that would make it clearly better, write only the word NOTHING there.`;
 const pastOf = ({ tried = [] }) => (tried.length ? `\n\nThis was tried already and did not make it better, so propose something else:\n${tried.map((x) => `- ${x}`).join('\n')}` : '');
 
@@ -235,14 +237,14 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     try {
       if (!best || !round) {
         await keepBest(dir, now);
-        const said = await looks(`This film is finished, and there is time to make it better. Say what would. ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}${now.text}`, now.pictures);
-        return { round: 1, misses: 0, back: false, faults: said };
+        const said = await looks(`This film is finished, and there is time to make it better. Say what would. First SEEN, ${COUNT} Then: ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}${now.text}`, now.pictures);
+        return { round: 1, misses: 0, back: false, faults: beyondSeen(said).trim() || said };
       }
       const second = round % 2 === 1; // the new one is not always the same letter
       const [a, b] = second ? [best, now] : [now, best];
-      const said = await looks(`Here are two versions of the same film, A and B. The first ${a.pictures.length} pictures are A, the other ${b.pictures.length} are B. Nobody tells you which one is older. The tool shows only ${second ? 'B' : 'A'}.\n\nWhich one would you rather have made? Judge like somebody who sees each of them once, on a phone: which one holds, which one is understood, which one looks better made. The first line of your answer is exactly BETTER: A or BETTER: B, or BETTER: SAME if you would have to search for the difference. After it, about the better one alone: ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}\n\n=== A ===${a.text}\n\n=== B ===${b.text}`, [...a.pictures, ...b.pictures]);
-      const [, which] = /BETTER:\W*(A|B|SAME)\b/i.exec(said) ?? [];
-      const faults = said.replace(/^[^\n]*BETTER:[^\n]*\n?/im, '').trim();
+      const said = await looks(`Here are two versions of the same film, A and B. The first ${a.pictures.length} pictures are A, the other ${b.pictures.length} are B. Nobody tells you which one is older. The tool shows only ${second ? 'B' : 'A'}.\n\nWhich one would you rather have made? Judge like somebody who sees each of them once, on a phone: which one holds, which one is understood, which one looks better made. Begin with SEEN A and then SEEN B, for each ${COUNT} Then a line that is exactly BETTER: A or BETTER: B, or BETTER: SAME if you would have to search for the difference. After it, about the better one alone: ${PROPOSE}${pastOf(work)}\n\n${concept(root, id)}\n\n=== A ===${a.text}\n\n=== B ===${b.text}`, [...a.pictures, ...b.pictures]);
+      const [, which] = /^\W*BETTER:\W*(A|B|SAME)\b/im.exec(said) ?? [];
+      const faults = beyondSeen(said.replace(/^[\s\S]*?^\W*BETTER:[^\n]*\n?/im, '')).trim(); // what was counted before it is for the choice alone
       if (which?.toUpperCase() !== (second ? 'B' : 'A')) return { ...(await lost()), faults };
       await keepBest(dir, now);
       return { round: round + 1, misses: 0, back: false, kept: (work.kept ?? 0) + 1, faults, said: work.claims };

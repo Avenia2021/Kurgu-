@@ -310,7 +310,7 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Bir filmin adımları `maker.mjs`, sıra ve döngü `src/app/studio.mjs` içindedir. Adım başlamadan `studyo.json`'a yazılır; yarıda kalan film
   oradan, aynı yazışmayla sürer. Aksilik `TROUBLE` koduyla, kullanıcının durdurması `STOPPED`, üretimi bitiren neden `HALT` ile gelir.
 - Süre verilen film (`effort`, dakika) `maker.mjs` içindeki `weigh` ve `raise` adımlarıyla döner: en iyi hali `rewind.mjs` `.kurgu/best` içinde bütünüyle saklar (çizimler ve kodları da), her turda
-  yeni biri iki hali hangisinin yeni olduğunu bilmeden karşılaştırır, daha iyi olmayan geri alınır. Süre yalnız çalışılan zamandır (`work.spent`).
+  yeni biri iki hali hangisinin yeni olduğunu bilmeden, önce ikisinde de gördüğünü sahne sahne sayarak (`COUNT`) karşılaştırır, daha iyi olmayan geri alınır. Süre yalnız çalışılan zamandır (`work.spent`).
 - İkinci izlemeyi filmi tanıyan yapar (`maker.mjs` içindeki `viewer`); araya kapanma ya da başka bir yapan girdiyse yenisi açılır ve her şey ona anlatılır.
 - Fikir iki cevapta istenir (`ideas.mjs` içindeki `first`): önce uzun liste (`sparks.mjs` içindeki `gather`), sonra eleme (`choose`). Tek mesajda istenince ChatGPT ilk
   aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir.

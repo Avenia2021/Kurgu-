@@ -150,6 +150,11 @@ describe('a film', () => {
     assert.deepEqual(steps(told), ['make', 'critic', 'weigh', 'raise', 'weigh', 'raise', 'weigh', 'render', 'done']);
     const texts = sent().map((n) => n.text);
     const compared = texts.filter((t) => /^Here are two versions/.test(t));
+    // Both are counted through before one is chosen; what was counted is no fault for whoever goes on.
+    compared.forEach((t) => assert.match(t, /SEEN A[\s\S]*SEEN B[\s\S]*BETTER: A or BETTER: B/));
+    const asks = texts.filter((t) => /^The film is good enough/.test(t));
+    assert.match(asks[1], /Daha büyük olsun/);
+    asks.forEach((t) => assert.doesNotMatch(t, /şerit|SEEN|BETTER/));
     assert.match(compared[0], /The tool shows only B[\s\S]*=== A ===[\s\S]*=== B ===/);
     assert.match(compared[1], /The tool shows only A[\s\S]*tried already[\s\S]*=== A ===/);
     const raises = texts.filter((t) => /^The film is good enough/.test(t));
@@ -161,7 +166,7 @@ describe('a film', () => {
     assert.equal(started().length, 5, 'one who makes, one who looks first, and somebody new for every turn');
     assert.equal(existsSync(join(dir, STUDIO, idea().folder, '.kurgu', 'best')), false);
   }, { plan: LONG(['^This film is finished', 'SAY WEAK: 1. Başı zayıf'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.5')}\nSAY Kısalttım`],
-    ['^Here are two versions', 'SAY BETTER: A\\nWEAK: 1. Daha büyük olsun'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.8')}\nSAY Azıcık`], ['^Here are two versions', 'SAY BETTER: A\\nNOTHING']) }));
+    ['^Here are two versions', 'SAY SEEN A\\n- 0-4: üç şerit, B hali daha dolu\\nSEEN B\\n- 0-4: beş şerit\\nBETTER: A\\nWEAK: 1. Daha büyük olsun'], ['^The film is good enough', `${RUN('do', 'trim c1 out=3.8')}\nSAY Azıcık`], ['^Here are two versions', 'SAY BETTER: A\\nNOTHING']) }));
 
   test('that still looks at one spot is told so in every turn, and a turn that is better stays all the same', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ dir, make, sent, idea }) => {
     await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
