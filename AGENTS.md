@@ -318,6 +318,9 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Filmin tuvali baştan tam boydur (`openFilm`), uzunluğunu konseptle `maker.mjs` içindeki `wrongLength` karşılaştırır: ölçülebilen şey kimsenin gözüne bırakılmaz.
 - İlk hali taslak gibi kalan filmin (`maker.mjs` içindeki `sketched`: sahne başına düşen çizim kodu az) sahneleri tek tek, ayrı isteklerle çizdirilir (`scenes` adımı, sırası `work.scene`). ChatGPT'ye söylemek yetmiyordu. İstekte yazan her söz
   olduğu gibi yapılır: "önde koyu bir şey olsun" denince anlamsız koyu şekiller çıktı; hazır el orada anılmayınca el kayboldu.
+- En az bir saat verilen ve en az dört çizim sahnesi olan filmde (`isShared`) ilk sahneyi ve ortak parçaları filmi yapan çizer, cevabı ötekilere devir notu olur (`work.sheet`); kalan sahneleri üç çizer aynı anda çizer
+  (`draw` adımı, `drawAll`; adları `sahne2`, `sahne3`...), filmi yapan birleştirir (`join`). Çizer zaman çizelgesine dokunamaz (`tool.mjs` içindeki `drawer`). Bu yol hızlı değil, daha özenlidir: denemede 41 yerine 55 dakika sürdü.
+- Filmin yanında çalışanların kılavuzları `guides.mjs` içindeki `guidesOf`'tandır; pencere de sınamalar da onu kullanır, yoksa kılavuzsuz açılan biri fark edilmez.
 - Tek yerde kalan filmi `maker.mjs` içindeki `oneSpot` söyler, ama yalnız izleyenin bulduklarının yanında: `measured`a girseydi, başka her şeyi daha iyi olan bir tur sırf bu yüzden geri alınırdı.
 - Filmin yazışmasında talimatın kendisi değil Türkçe kısası görünür (`show`). `addressBook` yalnız onu öğrenir: konsepti yazan da bir Claude'dur.
 - Gece kimse yokken hiçbir bekleyiş sonsuz değildir: sessiz kalan fikirci ve uzayan dosya çıkarma `patience` ile kesilir, açık kalan soru beş dakika

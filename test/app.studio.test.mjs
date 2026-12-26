@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDesk } from '../src/app/desk.mjs';
 import { startServer } from '../src/app/server.mjs';
-import { openStudio } from '../src/app/studio.mjs';
+import { openStudio, whenOpen } from '../src/app/studio.mjs';
 import { UserError } from '../src/errors.mjs';
 import { ingestFile } from '../src/ingest.mjs';
 import { findBrowser } from '../src/closed.mjs';
@@ -268,6 +268,11 @@ describe('the night', () => {
     assert.doesNotMatch(note.text, /API/);
   }, { plan: [['The loop is on', 'FAIL server', true]], minute: 5 }));
 
+  test('a limit that ends too late to be waited for says when it does', () => {
+    const at = new Date(2026, 11, 29, 23, 5).getTime();
+    assert.equal(whenOpen(at), ' Açılacağı zaman: 29 Aralık 23:05.');
+    assert.equal(whenOpen(0), '');
+  });
   test('a limit of which nobody knows when it ends is not waited for without end', () => studio(async ({ s, until }) => {
     await s.approve({ id: 'f1' });
     const { note } = await until((x) => !x.run && x.note);

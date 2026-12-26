@@ -31,10 +31,31 @@ export const programsHere = () => (tools ??= new Promise((done) => {
 const drawnScenes = ({ scenes }) => scenes.filter((x) => /\bdrawn\b/i.test(x.from ?? ''));
 // Whoever draws with care writes three to five thousand letters for a scene; a whole film in as many is a sketch.
 const [FEW, SKETCH] = [3, 2000];
+// So many drawn scenes are drawn by several at once when the film was given this many minutes: whoever makes it draws the first and says
+// how the others are to look. It is not faster (55 minutes against 41), but everybody has one scene to care for, and it shows.
+const [MANY, HANDS, LONG] = [4, 3, 60];
+const sceneName = (n) => `sahne${n + 1}`;
+const told = ({ at, see, sound, say }) => `at ${at}\nsee: ${see}${sound ? `\nhear: ${sound}` : ''}${say ? `\nsay: ${say}` : ''}`;
 const concept = (root, id) => `The concept (kurgu idea ${id}):\n${formatIdea(root, id).join('\n')}`;
 const again = 'The work on this was cut short. Look with "show" and at your files how far it is, and go on from there; do not begin anew.\n';
 const others = (shapes) => (shapes.length > 1 ? `The film also goes out as ${shapes.slice(1).join(' and ')}: look at it with look tl --as ${shapes[1]}, and arrange a cut of its own (keep ${shapes[1].replace(':', 'x')} --force) if anything is cut off, too small or empty there. If there is such a cut already, it has to be made anew after every change of the film. What a scene is about has to stand whole in it, also in the last one: look at it once more when you are done.` : `The film goes out as ${shapes[0]} and nothing else: make no other shape of it.`);
 const ASKS = {
+  begin: ({ idea }) => {
+    const all = drawnScenes(idea);
+    return `\n\nThis film is drawn by several at once, and you lead them. For now draw only the first drawn scene (${told(all[0]).split('\n')[0]}), as ${sceneName(0)}, with all care, and what comes again in other scenes (a person, a sign, a place) as drawings of their own with knobs, which the scenes take in with uses and k.piece. Put ${sceneName(0)} on the timeline. The scenes ${all.map((x, n) => n + 1).slice(1).join(', ')} are drawn by others, at the same time, who see nothing of this talk: leave them alone.
+Your answer is what they get to read. Write in it: the names of the drawings they take in, with their knobs; the colours, the light, the letters and the place of the horizon; and for each of the other scenes with what it begins and with what it ends (what stands where, how many are left, which words are to be seen), so that each goes on where the one before it stopped.`;
+  },
+  draw: ({ root, id, idea, n }) => `You draw one scene of a film: only scene ${n + 1} of ${drawnScenes(idea).length}. The others are drawn at the same time by others, and the timeline is not yours: nothing but this drawing is asked of you, whatever your guide says about the rest of the film.
+
+${told(drawnScenes(idea)[n])}
+
+Whoever leads the film says:
+${idea.work.sheet}
+
+First read the code of ${sceneName(0)} (["draw", "${sceneName(0)}", "code"]) and look at it. Then write this scene as the drawing ${sceneName(n)}, exactly as long as the scene: the same hand must seem to have drawn both. Do not change any drawing of the others. What the scene promises is seen to happen, large; it sounds. Look at five moments of it, mend the weakest things, look again, and make it. Answer in one sentence with what stands in the last picture.
+
+${concept(root, id)}`,
+  join: ({ idea }) => `The other scenes are drawn: ${drawnScenes(idea).map((x, n) => `${sceneName(n)} (${x.at})`).slice(1).join(', ')}. In their last pictures stands, as those who drew them say:\n${idea.work.ends}\n\nPut them on the timeline in their order, with whatever scenes are not drawn, so that the film is about ${idea.seconds} seconds long. Look at every cut: what comes again looks and stands the same on both sides, as many are left, the words are the same. Mend in the drawings what does not fit, make them again, and look at the whole film once more.\n${others(idea.shapes)}`,
   make: ({ root, id, idea, free, programs }) => `Make this film, from the beginning to the end. It is to be about ${idea.seconds} seconds long, first in ${idea.shapes[0]}.${idea.shapes.length > 1 ? '' : ` ${others(idea.shapes)}`}\n${free ? `Here are ${programs}.\n` : ''}\n${concept(root, id)}`,
   scenes: ({ idea }) => {
     const [all, n] = [drawnScenes(idea), idea.work.scene];
@@ -59,6 +80,7 @@ Look at five moments of it. Name to yourself the three weakest things in the pic
 };
 // What the talk of the film says in place of these; the wishes are the user's own words.
 const SHOWN = {
+  join: () => 'Stüdyo: Öteki sahneler çizildi. Hepsini birleştir, birbirini tutmayanı düzelt.',
   make: () => 'Stüdyo: Bu filmi baştan sona kurgula.',
   scenes: (idea) => `Stüdyo: İlk hali taslak gibi kaldı. Sahneleri tek tek, özenle çiz (${idea.work.scene + 1}/${drawnScenes(idea).length}).`,
   mend: () => 'Stüdyo: Filmi ilk kez izleyen biri kusurlar buldu. Haklı olduklarını düzelt.',
@@ -85,7 +107,7 @@ export function isNothing(text) {
   const said = text.replace(/^\W*SEEN\b[\s\S]*?(?=^\W*(?:FAULTS|WEAK|NOTHING)\b|$(?![\s\S]))/m, '');
   return /\bNOTHING\b/i.test(said) && !said.replace(/\b(?:FAULTS|WEAK|NOTHING)\b|[^\p{L}\p{N}]/giu, '');
 }
-const NEXT = { make: 'critic', scenes: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
+const NEXT = { make: 'critic', join: 'critic', scenes: 'critic', critic: 'mend', mend: 'render', change: 'render', render: 'done', raise: 'weigh' };
 // So often in a row it may come out no better before the time that was given is over.
 const MISSES = 3;
 const PROPOSE = `FAULTS: at most three things that really disturb. WEAK: the two weakest places. BOLD: one change after which people would send this film to a friend: another picture for a scene, a turn nobody expects, a better joke. For each say at which second, why, and exactly what one should see or hear instead, so that it can be made here from the recordings or a drawing. Do not leave the concept. If there is nothing that would make it clearly better, write only the word NOTHING there.`;
@@ -240,6 +262,49 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     viewer = null;
   }
 
+  // The scenes after the first, some of them at the same time, each by someone of its own. One that was made already is not drawn again.
+  async function drawAll(idea) {
+    const isMade = (n) => drawings(openProject(dir)).some((d) => d.name === sceneName(n) && d.state === 'made');
+    const left = drawnScenes(idea).map((x, n) => n).slice(1).filter((n) => !isMade(n));
+    const all = drawnScenes(idea).length - 1;
+    let done = all - left.length;
+    const quit = new AbortController();
+    const off = AbortSignal.any([signal, quit.signal]);
+    const say = () => tell({ step: 'draw', text: '', doing: `${done}/${all} sahne çizildi` });
+    say();
+    const one = async (n) => {
+      const by = claude.model();
+      const guest = desk.guest('drawer');
+      const line = claude.tool(guest.run);
+      let hear = () => {};
+      const it = openMaker({ ...claude, free: false, guide: claude.guides.drawer, model: by, url: line.url, key: line.key, cwd: dir, emit: (e) => hear(e) });
+      let timer;
+      try {
+        const text = await new Promise((ok, no) => {
+          const end = (e) => { guest.stop(); it.stop(); no(e); };
+          const alive = () => { clearTimeout(timer); timer = setTimeout(() => end(trouble('other', 'there was no sign of life for a long time', { by })), patience); };
+          if (off.aborted) { no(stopped()); return; }
+          off.addEventListener('abort', () => end(stopped()), { once: true });
+          alive();
+          hear = (e) => {
+            alive();
+            if (e.type !== 'done') return;
+            if (e.trouble) no(trouble(e.trouble, e.text, { by: e.by, resets: e.resets })); else if (e.stopped) no(stopped()); else ok(e.text);
+          };
+          it.say(ASKS.draw({ root, id, idea, n }));
+        });
+        await write((i) => { i.work.ends = `${i.work.ends ?? ''}- ${sceneName(n)}: ${text.replace(/\s+/g, ' ').trim().slice(0, 400)}\n`; });
+        done++;
+        say();
+      } finally { clearTimeout(timer); guest.stop(); line.close(); it.close(); }
+    };
+    let failed;
+    await Promise.all(Array.from({ length: HANDS }, async () => {
+      while (left.length && !failed) try { await one(left.shift()); } catch (e) { failed ??= e; quit.abort(); }
+    }));
+    if (failed) throw signal.aborted ? stopped() : failed;
+  }
+
   // The finished files. What does not get on at all is broken off, too: nobody is there to do it.
   async function files() {
     const quit = new AbortController();
@@ -271,6 +336,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     if (p.state.music.length || [...p.state.clips, ...p.state.overs].some((c) => c.hear || (!c.mute && all(c.src).audio))) return '';
     return 'Nothing at all is heard in this film, but the concept tells of sounds. Take them out of the recordings, or give the drawings a sound() (k.sfx, k.tune), at the seconds at which things are seen.';
   }
+  const isShared = (idea) => !post && idea.effort >= LONG && claude.draws?.() !== false && drawnScenes(idea).length >= MANY;
   const drawnClips = (p) => {
     const own = new Set(drawings(p).map((d) => d.name));
     return [...p.state.clips, ...p.state.overs].filter((c) => own.has(originOf(p, c.src)));
@@ -332,6 +398,9 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         const faults = [none ? '' : found, post ? seen.faults.join('\n') : [measured(idea), oneSpot(idea)].filter(Boolean).join('\n\n')].filter(Boolean).join('\n\n');
         const clean = !faults;
         await next(clean && (idea.shapes.length === 1 || idea.work.twice) ? 'render' : 'mend', { found: !none || !!(seen && !seen.pictures.length), faults: clean ? '(nothing)' : faults.slice(0, 8000) });
+      } else if (step === 'draw') {
+        await drawAll(idea);
+        await next('join');
       } else if (step === 'weigh') {
         const found = await weigh();
         // Said first in every turn until it is mended; whoever compares two versions is not asked about it.
@@ -351,16 +420,17 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
         await next('done');
       } else {
         const { text: seen } = step === 'make' && !begun ? await known('maker', [['know'], ['sources']]) : { text: '' };
-        const said = await ask(step, `${begun ? (post ? againPost : again) : ''}${post ? POST_ASKS[step]({ root, id, idea }) : ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${seen}`, (post ? POST_SHOWN : SHOWN)[step](idea));
+        const said = await ask(step, `${begun ? (post ? againPost : again) : ''}${post ? POST_ASKS[step]({ root, id, idea }) : ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${step === 'make' && isShared(idea) ? ASKS.begin({ idea }) : ''}${seen}`, (post ? POST_SHOWN : SHOWN)[step](idea));
         if (step === 'raise') { await next('weigh', { claims: said.slice(0, 1500), chosen: said.replace(/\s+/g, ' ').trim().slice(0, 300) }); continue; }
         if (post ? !drawn() : !clips()) throw trouble('film', post ? 'Hiç görsel çizilmedi.' : 'Çizelge boş kaldı.');
+        if (step === 'make' && isShared(idea)) { await next('draw', { sheet: said.slice(0, 6000) }); continue; }
         if (step === 'make' && !post && sketched(idea)) { await next('scenes', { scene: 0 }); continue; }
         if (step === 'scenes' && idea.work.scene + 1 < drawnScenes(idea).length) { await next('scenes', { scene: idea.work.scene + 1 }); continue; }
         // What somebody found is looked at once more when it is mended; mending spoils things, too. Once is enough for a film, a post is seen in a moment.
         const { found, twice, thrice } = idea.work;
         const more = step === 'mend' && found && (!twice || (post && !thrice));
         // What can be measured is measured again before the film goes out; it gets one more chance.
-        const left = !['make', 'scenes'].includes(step) && !more && !idea.work.last ? (post ? (await pictures()).faults : [notMade(), silent(idea)].filter(Boolean)).join('\n\n') : '';
+        const left = !['make', 'scenes', 'join'].includes(step) && !more && !idea.work.last ? (post ? (await pictures()).faults : [notMade(), silent(idea)].filter(Boolean)).join('\n\n') : '';
         await next(more ? 'critic' : left ? 'mend' : NEXT[step], { ...(more ? { twice: true, ...(twice ? { thrice: true } : {}) } : {}), ...(left ? { last: true, faults: left } : {}), said: said.slice(0, 1500) });
       }
     }

@@ -13,6 +13,7 @@ import { writeAtomic } from '../project.mjs';
 import { choose as keepChoice, chosenIn as choiceIn, letUse, mayUse, setWay, wayOf, WAYS } from '../consent.mjs';
 import { postOf, readStudio, rootOf, STUDIO } from '../studio.mjs';
 import { findClaude, guideText } from './claude.mjs';
+import { guidesOf } from './guides.mjs';
 import { findCodex } from './codex.mjs';
 import { openCalendar } from './calendar.mjs';
 import { openDesk, OWN_FOLDER } from './desk.mjs';
@@ -44,7 +45,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   mkdirSync(join(own, 'claude'), { recursive: true });
   const written = (name, text) => { const file = join(own, 'claude', name); writeFileSync(file, text); return file; };
   const [guide, freeGuide] = [written('guide.md', guideText()), written('guide-free.md', guideText('editor', { way: 'free' }))];
-  const guides = { ideas: written('ideas.md', guideText('ideas')), critic: written('critic.md', guideText('critic')), postCritic: written('critic-post.md', guideText('critic', { post: true })), words: written('words.md', guideText('words')) };
+  const guides = guidesOf(written);
   const postMaker = written('maker-post.md', guideText('maker', { post: true }));
   const makers = Object.fromEntries(WAYS.map((way) => [way, written(`maker-${way}.md`, guideText('maker', { way }))]));
   // Choices that cannot be kept are no reason to stop.

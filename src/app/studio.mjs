@@ -42,6 +42,7 @@ function effortOf(x) {
 // tell(parts): it changed. isOpen(dir): the user has this film on the timeline just now.
 // longest: after so many hours it gives up waiting for a limit.
 // awake(on): the computer must not fall asleep while it is on.
+export const whenOpen = (ms) => (ms ? ` Açılacağı zaman: ${new Date(ms).toLocaleString('tr', { day: 'numeric', month: 'long' })} ${new Date(ms).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })}.` : '');
 export async function openStudio(root, { claude, openDesk, tell, isOpen = () => false, awake = () => {}, now = Date.now, room = ROOM, minute = 60_000, patience = 60 * minute, longest = 12 }) {
   const HOUR = 60 * minute;
   const at = (...x) => join(root, '.kurgu', ...x);
@@ -185,7 +186,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
           const ms = left > 0 ? Math.max(minute, left) : (blind ? 60 : 30) * minute;
           const most = parts.loop ? parts.loop.until - now() : longest * HOUR;
           if (left <= 0) blind += ms;
-          if (ms > most || blind > longest * HOUR) throw halt(`${whyNot(e).slice(0, -1)}, ${parts.loop ? 'döngünün bitişinden sonra' : 'ancak uzun bir süre sonra'} açılıyor. Açılınca yeniden başlat.`);
+          if (ms > most || blind > longest * HOUR) throw halt(`${whyNot(e).slice(0, -1)}, ${parts.loop ? 'döngünün bitişinden sonra' : 'ancak uzun bir süre sonra'} açılıyor.${whenOpen(left > 0 && e.resets * 1000)} Açılınca yeniden başlat.`);
           await wait('limit', ms, signal);
           n = -1; // that is no failure
         } else if (e.kind !== 'refused' && n < AGAIN.length) await wait('server', AGAIN[n] * minute, signal);

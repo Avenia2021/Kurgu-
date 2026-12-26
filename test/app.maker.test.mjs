@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDesk } from '../src/app/desk.mjs';
+import { guidesOf } from '../src/app/guides.mjs';
 import { makeFilm } from '../src/app/maker.mjs';
 import { startServer } from '../src/app/server.mjs';
 import { findBrowser } from '../src/closed.mjs';
@@ -27,11 +28,11 @@ async function studio(work, { plan = [], free = false, idea = {}, more = [], pat
   const again = (p) => writeFileSync(script, JSON.stringify(p));
   again(plan);
   const server = await startServer({ page: home, post: () => {}, media: () => null, enter: () => () => {} });
-  const guides = {};
-  for (const role of ['maker', 'critic', 'postCritic']) { guides[role] = join(home, `${role}.md`); writeFileSync(guides[role], role); }
+  const written = (name, text) => { const file = join(home, name); writeFileSync(file, text); return file; };
+  const [guides, maker] = [guidesOf(written), written('maker.md', 'maker')];
   const claude = { program: STAND_IN, tool: server.tool, model: () => 'opus', free: () => free, guides, env: { STAND_IN_LOG: log, STAND_IN_PLAN: script } };
   const told = [];
-  const make = (signal = new AbortController().signal) => makeFilm(dir, 'f1', { claude, signal, patience, tell: (x) => { told.push(x); told.on?.(x); }, openDesk: async (at, more) => desk(await openDesk(at, { ...more, alone: true, claude: { ...claude, cwd: at, guide: guides.maker } })) });
+  const make = (signal = new AbortController().signal) => makeFilm(dir, 'f1', { claude, signal, patience, tell: (x) => { told.push(x); told.on?.(x); }, openDesk: async (at, more) => desk(await openDesk(at, { ...more, alone: true, claude: { ...claude, cwd: at, guide: maker } })) });
   const idea1 = () => readStudio(dir).ideas[0];
   try { await work({ dir, make, told, again, idea: idea1, sent: () => (existsSync(log) ? notes(log).filter((n) => n.text) : []), started: () => notes(log).filter((n) => n.argv), results: () => notes(log).filter((n) => n.result).map((n) => n.result) }); } finally { await server.close(); }
 }
@@ -116,6 +117,24 @@ describe('a film', () => {
       await studio(async ({ make, told }) => { await make(); assert.ok(!steps(told).includes('scenes'), steps(told).join()); }, { idea, plan: [['^Make this film', plan], ['^Look at this film', 'SAY NOTHING']] });
     }
   });
+  // The first scene sets the look; the others are drawn at the same time, and whoever began puts them together.
+  const SCENE = (n) => `${RUN('draw', `sahne${n}`, DRAWN)}\n${RUN('draw', `sahne${n}`, 'make')}`;
+  test('of many drawn scenes that is given an hour is drawn by several at once', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ dir, make, told, sent, started }) => {
+    await changeStudio(dir, (s) => { s.ideas[0].effort = 60; });
+    const quit = new AbortController();
+    told.on = (x) => { if (x.step === 'critic') quit.abort(); }; // the rest is as in every film
+    await assert.rejects(make(quit.signal), { code: 'STOPPED' });
+    assert.deepEqual(steps(told), ['make', 'draw', 'join', 'critic']);
+    const texts = sent().map((n) => n.text);
+    assert.match(texts[0], /only the first drawn scene[\s\S]*sahne1/);
+    const asked = texts.filter((t) => /^You draw one scene/.test(t));
+    assert.deepEqual(asked.map((t) => /only scene (\d)/.exec(t)[1]).sort(), ['2', '3', '4']);
+    asked.forEach((t) => assert.match(t, /Devir notu: mavi kapı/));
+    assert.match(texts.find((t) => /^The other scenes are drawn/.test(t)), /sahne2[\s\S]*sahne4/);
+    const drew = started().map((n) => n.argv[n.argv.indexOf('--system-prompt-file') + 1]).filter((x) => /drawer\.md$/.test(x));
+    assert.equal(drew.length, 3);
+  }, { idea: FIVE, plan: [['^Make this film', `${ONE.replace(/\nSAY [\s\S]*$/, '')}\nSAY Devir notu: mavi kapı`],
+    ...[2, 3, 4].map((n) => [`only scene ${n} of`, `${SCENE(n)}\nSAY Çizildi`]), ['^The other scenes are drawn', 'SAY Oldu'], ['^Look at this film', 'SAY NOTHING']] }));
   test('that looks at one spot although its concept leads through four is not taken for done', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
     await make();
     assert.deepEqual(steps(told), ['make', 'scenes', 'critic', 'mend', 'render', 'done']);
@@ -267,7 +286,7 @@ describe('a post', { skip: !findBrowser() && 'no Edge or Chrome' }, () => {
     assert.deepEqual([critic.pictures.length, first.pictures, again.pictures.length], [2, undefined, 2]);
     assert.match(mend.text, /Nothing holds the thumb/);
     const guides = started().map(({ argv }) => argv[argv.indexOf('--system-prompt-file') + 1]);
-    assert.match(guides[1], /postCritic\.md$/);
+    assert.match(guides[1], /critic-post\.md$/);
     assert.deepEqual([idea().state, idea().said, idea().work], ['done', 'Büyüttüm', undefined]);
   }, { idea: POST, plan: [['^Draw this post', `${RUN('draw', 'gorsel1', FLAT('#ff0000'))}\n${RUN('draw', 'gorsel2', FLAT('#0000ff'))}\nSAY Çizdim`], ['^Look at this post', 'SAY 1. Picture 1: Nothing holds the thumb'],
     ['^Somebody who saw the post', `${RUN('draw', 'gorsel1', 'swap', '#ff0000', '#00ff00')}\nSAY Büyüttüm`], ['^The post was mended', 'SAY NOTHING']] }));

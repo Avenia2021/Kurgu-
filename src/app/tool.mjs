@@ -26,6 +26,7 @@ const LANES = {
 const LOOKS = ['look', 'shots', 'measure', 'words', 'show', 'sources', 'info', 'help', 'know', 'idea', 'listen', 'watch', 'review', 'check', 'repeats', 'find'];
 const OPEN = {
   editor: Object.keys(LANES), maker: Object.keys(LANES), critic: LOOKS,
+  drawer: [...LOOKS, 'fonts', 'palette', 'draw'], // draws one scene beside others: the timeline is not theirs
   ideas: [...LOOKS, 'best', 'ingest', 'fonts', 'log', 'transitions', 'palette'],
 };
 

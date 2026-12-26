@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.37.0 (2026-12-26)
+
+- **Daha özenli çizim:** Stüdyoda en az bir saat verdiğin, en az dört çizim sahnesi olan filmi artık birkaç yapay zekâ birlikte çiziyor: biri ilk sahneyi ve ortak parçaları çizip ötekilere anlatıyor, kalan sahneler aynı anda çiziliyor, sonra birleştiriliyor. Aboneliğinin sınırından daha çok yer.
+- Kullanım sınırı uzun süre açılmayacaksa stüdyo açılacağı günü ve saati de yazıyor.
+
 ## 2.36.0 (2026-12-26)
 
 - **Sahne sahne çizim:** Çizilen bir filmin ilk hali taslak gibi kalırsa stüdyo sahneleri tek tek, baştan çizdirir. En çok ChatGPT'nin filmlerine yarar; o filmler daha uzun sürer. Özenle çizilmiş film bu adımı atlar.

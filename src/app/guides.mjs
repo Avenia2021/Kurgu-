@@ -440,6 +440,12 @@ The guide of the tool follows.
 `;
 
 // way: how films are made in the folder (consent.mjs). post: for a post, which a maker and a critic of films would do wrong.
+// The guides of all who are started beside the maker of a film, each as a file: written(name, text) gives its path. The window and the
+// tests take the same list, so that nobody is started without one.
+export const guidesOf = (written) => ({
+  ideas: written('ideas.md', guideText('ideas')), critic: written('critic.md', guideText('critic')), postCritic: written('critic-post.md', guideText('critic', { post: true })),
+  words: written('words.md', guideText('words')), drawer: written('drawer.md', guideText('maker')), // draws in the closed place, whatever the film is made with
+});
 export function guideText(role = 'editor', { way = 'closed', post = false } = {}) {
   if (role === 'words') return WORDS;
   const skill = readFileSync(new URL('../../skill/kurgu/SKILL.md', import.meta.url), 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
