@@ -21,8 +21,10 @@ async function hand(plan, frames, things) {
   const it = new Worker('worker.js', { type: 'module' });
   let settle = () => {};
   let [notes, told] = [0, Promise.resolve()];
+  const words = new Map(); // how large each text came out at its best
+  const keep = (list) => { for (const x of Array.isArray(list) ? list : []) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) { const text = x[0].slice(0, 80); if (words.has(text) || words.size < 40) words.set(text, Math.max(x[1], words.get(text) ?? 0)); } };
   const ask = (what) => new Promise((done) => { settle = done; it.postMessage(what); });
-  it.onmessage = ({ data }) => { if (data?.error) wrong(data.error, data.error.at); else if (data?.over) { if (notes++ < 5) told = post('over', JSON.stringify(data.over)); } else settle(data); };
+  it.onmessage = ({ data }) => { if (data?.error) wrong(data.error, data.error.at); else if (data?.over) { if (notes++ < 5) told = post('over', JSON.stringify(data.over)); } else if (data?.words) keep(data.words); else settle(data); };
   it.onerror = (e) => { e.preventDefault(); wrong({ message: e.message || 'the drawing broke off' }, 'load'); };
   await ask({ plan, things });
   let before = null;
@@ -30,6 +32,7 @@ async function hand(plan, frames, things) {
     const data = await ask(f);
     await before;
     await told;
+    if (f === frames.at(-1) && words.size) await post('words', JSON.stringify([...words]));
     before = post(`frame/${f}`, data);
     before.catch(() => {});
   }

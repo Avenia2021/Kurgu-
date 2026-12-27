@@ -6,7 +6,8 @@ import { chance } from './kit.js';
 const light = (c) => { const [r, g, b] = c; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
 // tell(text): words that run over the edge of the shape they stand on. Said once for every text.
-export function craft(k, tell = null) {
+// sized(text, size): how large the letters came out, a part of the shorter side of the picture, wherever the camera stands; 0 if they are not whole in it.
+export function craft(k, tell = null, sized = null) {
   let [cuts, when] = [[], null]; // the shapes of this frame, the last one on top
   const told = new Set();
   const under = (x, path) => {
@@ -33,6 +34,13 @@ export function craft(k, tell = null) {
     x.restore();
   };
   const unit = Math.min(k.w, k.h);
+  const measured = (x, text, px, { x: left, y: top, w, h }) => {
+    if (!sized || x.globalAlpha < 0.5 || x.canvas.width !== k.w || x.canvas.height !== k.h) return;
+    const at = x.getTransform();
+    const most = 0.01 * unit;
+    const whole = [[left, top], [left + w, top], [left, top + h], [left + w, top + h]].map(([a, b]) => new DOMPoint(a, b).matrixTransform(at)).every((p) => p.x >= -most && p.x <= k.w + most && p.y >= -most && p.y <= k.h + most);
+    sized(String(text), whole ? px * Math.sqrt(Math.abs(at.a * at.d - at.b * at.c)) / unit : 0);
+  };
   let skin = null; // fine fibres and specks, neither light nor dark in all
   const skinOf = (x) => {
     if (!skin) {
@@ -93,7 +101,9 @@ export function craft(k, tell = null) {
     x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = colour;
     lines.forEach((l, i) => x.fillText(l, sx, top + px * 1.15 * (i + 0.5)));
     x.restore();
-    return { x: align === 'center' ? sx - w / 2 : align === 'right' ? sx - w : sx, y: top, w, h };
+    const is = { x: align === 'center' ? sx - w / 2 : align === 'right' ? sx - w : sx, y: top, w, h };
+    measured(x, text, px, is);
+    return is;
   };
   // Words that are always whole inside the frame and readable: broken into lines, made smaller if need be, with an edge of the other brightness.
   const say = (x, text, { at = [0.5, 0.5], size = 0.1, colour = '#fff4dc', font = 'Segoe UI', weight = 900, width = 0.88, align = 'center', box = null } = {}) => {
@@ -118,6 +128,7 @@ export function craft(k, tell = null) {
     for (const draw of ['strokeText', 'fillText']) lines.forEach((l, i) => x[draw](l, sx, top + px * 1.15 * (i + 0.5)));
     x.restore();
     crosses(x, text, { x: left, y: top, w, h });
+    measured(x, text, px, { x: left, y: top, w, h });
     return { x: left, y: top, w, h };
   };
   // Jumps between two seconds: up (0 on the ground, 1 at the top), and how it is squeezed and stretched (for x.scale). On the ground it breathes.

@@ -80,6 +80,8 @@ function tellWrong({ message, stack, at }, fps, pieces) {
   return new UserError(`the code${whose} went wrong${line ? ` in line ${line}` : ''}: ${short(message)}, ${where}`);
 }
 
+const lineOf = (text) => String(text).replace(/[\p{C}\s"]+/gu, ' ').trim().slice(0, 60);
+
 // code: a module with film = { seconds, size, clear }, and draw(x, t, k), sound(a, k) or both; uses: what it wants of the project.
 // size: when the code does not say, or with fixed whatever it says. frames: the numbers of the frames wanted, or with share which part of the way, 0 to 1; null for none, 'all'
 // for the film.
@@ -95,7 +97,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
   const folder = mkdtempSync(join(tmpdir(), `${HOME}${process.pid}-`));
   inUse.add(basename(folder));
   const token = randomBytes(24).toString('hex');
-  const result = { w: size[0], h: size[1], seconds: null, clear: false, pictures: false, sound: null, over: [] };
+  const result = { w: size[0], h: size[1], seconds: null, clear: false, pictures: false, sound: null, over: [], words: [] };
   let [child, server, over, home] = [null, null, null, null];
   try {
     await checkWriting(folder, code);
@@ -138,7 +140,7 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
       for await (const d of req) { n += d.length; if (n > most) throw new UserError('the code sent more than was asked for'); parts.push(d); }
       return Buffer.concat(parts, n);
     };
-    let notes = 0;
+    let [notes, lists] = [0, 0];
     const doors = {
       async film(req) {
         if (asks) throw new UserError('the code told twice what it is');
@@ -200,8 +202,19 @@ export async function runCode({ code, size, fixed = false, fps, frames = 'all', 
         if (++notes > 20) throw new UserError('the code sent more than was asked for');
         const said = JSON.parse(await read(req, 1e4));
         for (const text of Array.isArray(said) ? said : []) {
-          const line = String(text).replace(/[\p{C}\s"]+/gu, ' ').trim().slice(0, 60);
+          const line = lineOf(text);
           if (line && result.over.length < 6 && !result.over.includes(line)) result.over.push(line);
+        }
+      },
+      // How large its texts came out: from every one who draws once.
+      async words(req) {
+        if (++lists > 8) throw new UserError('the code sent more than was asked for');
+        const said = JSON.parse(await read(req, 2e4));
+        for (const [text, size] of Array.isArray(said) ? said.filter(Array.isArray) : []) {
+          const line = lineOf(text);
+          if (!line || !Number.isFinite(size)) continue;
+          const there = result.words.find(([known]) => known.replace(/\d+/g, '0') === line.replace(/\d+/g, '0'));
+          if (there) there[1] = Math.max(there[1], size); else if (result.words.length < 40) result.words.push([line, size]);
         }
       },
       // Music is computed in one go; as long as it gets on, kurgu's page says so (page.js).

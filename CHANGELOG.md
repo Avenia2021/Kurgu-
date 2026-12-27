@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.43.0 (2026-12-27)
+
+- **Çizimde okunmayan yazı kalmasın:** Kurgu, `k.say` ile yazılan her yazının ekranda en büyük halini ölçüyor. Telefonda okunmayacak kadar küçük kalanları ve hiçbir an kareye bütünüyle girmeyenleri adıyla söylüyor.
+
 ## 2.42.0 (2026-12-27)
 
 - **Ortada da donmayan, susmayan filmler:** `review` çizilen filmde bir saniyeden uzun kıpırtısız kalan her yeri ve 0,6 saniyeden uzun her sessizliği saniyesiyle söylüyor. Eski deneme filmlerini izleyenlerin en sık bulduğu iki kusur bunlardı.

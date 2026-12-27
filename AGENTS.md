@@ -292,6 +292,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Çizimin hazır parçaları (`k.paper`, `k.cut`, `k.say`...) `src/closed/craft.js` içindedir, `help.mjs` anlatır, `guides.mjs` içindeki `EXAMPLE` gösterir: ChatGPT kuralı okuyunca
   değil, örneği görünce uyuyor. Birinin çizdiği değişirse `MAKES` artırılır. Çalışan kodu bozan `swap` geri alınır (`swapSeen`).
 - Kâğıttan ya da tabeladan taşan yazıyı `craft.js` içindeki `crosses` söyler: `k.cut` ile kesilen şekiller hatırlanır, `k.say` yazdığını altındakiyle karşılaştırır. Söz kapalı alandan yalnız `closed.mjs` içindeki `over` kapısından, kısa ve az sayıda çıkar.
+- Okunmayan yazıyı `drawing.mjs` içindeki `unread` söyler: `craft.js` (`measured`) her yazının kameradan sonraki boyunu ölçer, en büyük hali sayılır, 0 hiç bütünüyle görünmedi demektir. Eşik `TINY`; sayan sayı tek yazıdır.
+  Boylar da kendi dar kapısından (`words`) çıkar. Yalnız `k.say` ölçülür, `fillText` ölçülmez.
 - Yerin sesini `k.bed` verir (`craft.js`, `PLACES`): birden başlar ve birden biter, aynı yerin iki sahnesi arasında ses çukuru kalmasın. Kısa sessizliklerin toplamını `review.mjs` içindeki `silences` sayar (`BROKEN`).
 - Çizime kamera öğüdü verilmez: `review` içinde titreme, bulanıklık ve renk notları `wasDrawn` olanı atlar. İki çizim arasındaki renk sıçraması ve karanlık yine söylenir.
 - Eli `k.hand` çizer (`craft.js`): her duruş, parmakların `open` ile arasında yürütülen eğrileridir, bu yüzden el her duruşa açılıp kapanır. Tuttuğu şeyi `held` çizer; duruşa göre parmakların arkasında, avucun önünde kalır.

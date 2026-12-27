@@ -11,6 +11,14 @@ for (const name of ['storage', 'storageBuckets', 'webkitTemporaryStorage']) dele
 let draw = null;
 let at = 'load';
 let over = []; // words that run over the edge of what they stand on
+let words = []; // [text, size] of those that came out larger than ever before
+const best = new Map();
+const sized = (text, size) => {
+  const key = text.slice(0, 80).replace(/\d+/g, '0'); // a number that counts is one text
+  if (best.has(key) ? size <= 1.1 * best.get(key) : best.size >= 60) return;
+  best.set(key, size);
+  words.push([text.slice(0, 80), size]);
+};
 async function begin({ plan, things }) {
   const { w, h, clear } = plan;
   standStill();
@@ -19,7 +27,7 @@ async function begin({ plan, things }) {
   const canvas = new OffscreenCanvas(w, h);
   const x = canvas.getContext('2d', { alpha: clear, willReadFrequently: true });
   const { drawer, settled } = piecesOf(plan, things);
-  Object.assign(kit, craft(kit, (text) => { over.push(text.slice(0, 80)); }), { piece: drawer(plan.uses, kit, x) });
+  Object.assign(kit, craft(kit, (text) => { over.push(text.slice(0, 80)); }, sized), { piece: drawer(plan.uses, kit, x) });
   anew(0);
   at = 'setup';
   await settled(() => film.setup?.(kit));
@@ -31,6 +39,7 @@ async function begin({ plan, things }) {
       await film.draw(x, kit.t, kit);
     });
     if (over.length) { tell({ over }); over = []; }
+    if (words.length) { tell({ words }); words = []; }
     const { buffer } = x.getImageData(0, 0, w, h).data;
     tell(buffer, [buffer]);
   };

@@ -366,6 +366,33 @@ export function draw(x, t, k) {
     assert.doesNotMatch(await all(look(dir, 'tasan', { times: ['0'] })), /over the edge/);
     assert.match(await all(make(dir, 'tasan')), /over the edge[^\n]*"sıcak ekmek kokusu"/);
   });
+  // Small at first and large when the camera has come closer is large; what counts is the best moment of it.
+  test('words that nobody can read are named: too small all the time, or never whole in the picture', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 180x320');
+    await write(dir, 'kucuk', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  k.paper(x, '#7fa3b0');
+  k.say(x, 'ince uzun satır', { box: [10, 10, 60, 5], size: 0.2 });
+  k.say(x, 'SKOR ' + k.f, { box: [100, 10, 40, 4], size: 0.2 });
+  k.say(x, 'x3', { box: [10, 40, 8, 4], size: 0.2 });
+  k.say(x, 'Kırk Yıl Fırını', { at: [0.5, 0.9], size: 0.08 });
+  x.save(); x.translate(90, 160); x.scale(0.3 + 2 * t, 0.3 + 2 * t); x.translate(-90, -160);
+  k.say(x, 'yaklaşınca okunur', { box: [50, 150, 80, 20], size: 0.07 });
+  x.restore();
+  x.save(); x.translate(110, 0);
+  k.say(x, 'kenardan kesik', { box: [0, 200, 120, 30], size: 0.09 });
+  x.restore();
+}`);
+    const made = (await make(dir, 'kucuk')).lines.join('\n');
+    assert.match(made, /too small to be read on a phone[^\n]*"ince uzun satır"/);
+    assert.match(made, /never whole in the picture[^\n]*"kenardan kesik"/);
+    assert.equal(made.match(/SKOR/g).length, 1, 'a number that counts is one text');
+    for (const fine of ['"x3"', 'Kırk', 'yaklaşınca']) assert.ok(!made.includes(fine), `${fine}: ${made}`);
+    const seen = (await look(dir, 'kucuk')).lines.join('\n');
+    assert.match(seen, /too small[^\n]*"ince uzun satır"/);
+    assert.doesNotMatch(seen, /never whole/, 'five moments do not tell');
+  });
   // What it holds is where it was asked for, and its arm never ends in the middle of the picture.
   test('a hand holds a thing where it should be, and its arm comes from outside', async () => {
     const dir = await project('say.mp4');

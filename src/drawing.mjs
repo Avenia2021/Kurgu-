@@ -272,6 +272,18 @@ function overSquares(data, w) {
 // times: like everywhere, 1.5 or 45f.
 // knobs: other values for its settings, which are only tried.
 const beside = ({ over }) => (over.length ? [`  words run over the edge of what they stand on: ${over.map((t) => `"${t}"`).join(', ')}; on a sign or a paper write them with k.say and its box. If they are meant to stand in front of it, leave them`] : []);
+// Smaller letters than that, a part of the shorter side, nobody reads on a phone; kurgu's own words without a box are never under 0.045. A sign
+// of two or three letters is a thing in the picture.
+const TINY = 0.035;
+const unread = ({ words }, { all = true } = {}) => {
+  const texts = words.filter(([t]) => t.replace(/[^\p{L}\p{N}]/gu, '').length >= 4 && !words.some(([u]) => u !== t && u.startsWith(t))); // typed letter by letter, it is one
+  const names = (list) => `${list.slice(0, 6).map(([t]) => `"${t}"`).join(', ')}${list.length > 6 ? ` (+${list.length - 6} more)` : ''}`;
+  const [tiny, cut] = [texts.filter(([, s]) => s > 0 && s < TINY), all ? texts.filter(([, s]) => s === 0) : []];
+  return [
+    ...(tiny.length ? [`  too small to be read on a phone: ${names(tiny)}; if they matter write them larger, or let k.camera come closer until they are`] : []),
+    ...(cut.length ? [`  never whole in the picture: ${names(cut)}; if they are to be read move them in, or the camera back`] : []),
+  ];
+};
 const FIVE = [0, 0.25, 0.5, 0.75, 1];
 // tested: with times, the five moments are drawn too, unseen: what a change has broken there is to come out now.
 export async function look(dir, given, { times, w, signal, knobs: tried, tested = false } = {}) {
@@ -300,7 +312,7 @@ export async function look(dir, given, { times, w, signal, knobs: tried, tested 
     const { file } = await deliver(p, 'look', `${name}-drawn-${mark(code, frames, is)}.jpg`, { types: ['.jpg'] }, (out) => drawSheet(p, {
       input: ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${r.w}x${r.h}`, '-r', '1', '-i', raw], cells: frames.map((f) => ({ label: `${(f / fps).toFixed(2)}` })), fps, layout, out,
     }));
-    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${isStill ? 'the picture as it goes out' : times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`, ...beside(r)] };
+    return { frames, lines: [`${name}  ${r.seconds.toFixed(2)}s  ${r.w}x${r.h}@${fps}${r.clear ? '  see-through' : ''}`, ...(knobs.length ? [`  knobs: ${formatKnobs(knobs)}`] : []), file, `${sizeLine(layout.W, layout.H)} | ${isStill ? 'the picture as it goes out' : times ? 'the moments asked for' : 'five moments of it, from the first to the last picture'}`, ...beside(r), ...(times && !tested ? [] : unread(r, { all: false }))] };
   } finally { rmSync(raw, { force: true }); }
 }
 
@@ -388,7 +400,7 @@ async function makeNow(dir, given, { progress, signal }) {
     await writer?.end();
     writer = null;
     const ending = !r.pictures ? 'wav' : r.clear ? 'mov' : 'mp4';
-    lines.push(...beside(r));
+    lines.push(...beside(r), ...unread(r));
     let peak = 0;
     if (r.sound) {
       const v = new Float32Array(r.sound.buffer.slice(r.sound.byteOffset, r.sound.byteOffset + r.sound.length));
