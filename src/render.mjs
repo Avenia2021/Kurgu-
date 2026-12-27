@@ -152,7 +152,7 @@ async function join(p, { list, sound, total, text, tmp, what }) {
 function place(p, tmp) {
   for (let i = 1; ; i++) {
     const file = p.at(i === 1 ? 'preview.mp4' : `preview-${i}.mp4`);
-    try { replaceFile(tmp, file, { tries: 6 }); } catch (e) {
+    try { replaceFile(tmp, file, { patience: 400 }); } catch (e) {
       if (i >= 9) throw e;
       continue;
     }

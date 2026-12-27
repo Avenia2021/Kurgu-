@@ -295,7 +295,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Okunmayan yazıyı `drawing.mjs` içindeki `unread` söyler: `craft.js` (`measured`) her yazının kameradan sonraki boyunu ölçer, en büyük hali sayılır, 0 hiç bütünüyle görünmedi demektir. Eşik `TINY`; sayan sayı tek yazıdır.
   Boylar da kendi dar kapısından (`words`) çıkar. Yalnız `k.say` ölçülür, `fillText` ölçülmez.
 - Yerin sesini `k.bed` verir (`craft.js`, `PLACES`): birden başlar ve birden biter, aynı yerin iki sahnesi arasında ses çukuru kalmasın. Kısa sessizliklerin toplamını `review.mjs` içindeki `silences` sayar (`BROKEN`).
-- Çizime kamera öğüdü verilmez: `review` içinde titreme, bulanıklık ve renk notları `wasDrawn` olanı atlar. İki çizim arasındaki renk sıçraması ve karanlık yine söylenir.
+- Çizime kamera öğüdü verilmez: `review` içinde titreme, bulanıklık ve renk notları `wasDrawn` olanı atlar. İki çizim arasındaki renk sıçraması ve karanlık yine söylenir. Gürültü ve uğultu notu da çizime verilmez
+  (`wasDrawn`, `project.mjs`): orada duyulan her şeyi biri yazmıştır.
 - Eli `k.hand` çizer (`craft.js`): her duruş, parmakların `open` ile arasında yürütülen eğrileridir, bu yüzden el her duruşa açılıp kapanır. Tuttuğu şeyi `held` çizer; duruşa göre parmakların arkasında, avucun önünde kalır.
 - Aynı yerde geçen sahne tek çizimdir; uzak, yakın ve kayan planı `k.camera` verir (`craft.js`). Kılavuzdaki örnek onu da gösterir: tek yerden bakan film, yalın Claude Code'un yaptığının gerisinde kaldı.
 - Çizimin ayarlarını (`export const knobs`) `knobs.mjs` kodu çalıştırmadan okur: yalnız düz değerler anlaşılır. Kapalı alan, kodun gerçekten verdiği adları okunanlarla karşılaştırır;

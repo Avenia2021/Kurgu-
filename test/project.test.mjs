@@ -147,6 +147,22 @@ test('eight parallel edits all land', async () => {
   assert.equal(new Set(q.state.clips.map((c) => c.id)).size, 8);
 });
 
+// Whoever waits longer after every try misses the short moments in which nobody reads.
+test('a file that is hardly ever let go is still replaced', { skip: process.platform !== 'win32' }, async () => {
+  const p = fresh();
+  const file = join(p.dir, 'tutulan.json');
+  writeFileSync(file, '0');
+  const holder = spawn(process.execPath, ['-e', `
+    const { openSync, closeSync } = require('node:fs');
+    const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    const end = Date.now() + 20_000;
+    console.log('on');
+    while (Date.now() < end) { try { const f = openSync(process.argv[1], 'r'); wait(400); closeSync(f); } catch {} wait(4); }`, '--', file], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise((res) => { holder.stdout.once('data', res); });
+    for (let i = 1; i <= 3; i++) { writeAtomic(file, String(i)); assert.equal(readFileSync(file, 'utf8'), String(i)); }
+  } finally { holder.kill(); }
+});
 test('reading beside an edit neither undoes it nor invents steps', async () => {
   const p = fresh();
   edit(p, `add cekim ${Array.from({ length: 300 }, (_, i) => `${i % 50}+0.5`).join(' ')}`);
@@ -238,7 +254,7 @@ test('removeFolder waits for a program that still works in the folder', async ()
   const child = spawn(process.execPath, ['-e', 'console.log(1); setTimeout(() => {}, 400)'], { cwd: join(dir, 'ic') });
   const ended = new Promise((r) => { child.on('exit', r); });
   await new Promise((r) => { child.stdout.once('data', r); });
-  if (process.platform === 'win32') assert.throws(() => removeFolder(dir, { tries: 1 }), { code: 'EPERM' });
+  if (process.platform === 'win32') assert.throws(() => removeFolder(dir, { patience: 0 }), { code: 'EPERM' });
   removeFolder(dir);
   assert.equal(existsSync(dir), false);
   removeFolder(dir);

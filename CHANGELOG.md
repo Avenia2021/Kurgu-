@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.44.0 (2026-12-27)
+
+- **Çizimin kendi sesi gürültü sayılmıyor:** `review`, `k.bed` ile konan rüzgârı, sokağı ya da ateşi "gürültü" sanıp `denoise` öneriyordu; izleyenler de bunu kusur diye yazıyordu. Çizilen filmde artık gürültü ve uğultu notu çıkmıyor, çekilen videoda aynen duruyor.
+- **Meşgul bilgisayarda yazma hatası:** Proje dosyası sürekli okunurken üstüne yazılamayıp "başka bir programda açık" denebiliyordu. Kurgu artık 5 saniye boyunca sık sık deniyor.
+
 ## 2.43.0 (2026-12-27)
 
 - **Çizimde okunmayan yazı kalmasın:** Kurgu, `k.say` ile yazılan her yazının ekranda en büyük halini ölçüyor. Telefonda okunmayacak kadar küçük kalanları ve hiçbir an kareye bütünüyle girmeyenleri adıyla söylüyor.

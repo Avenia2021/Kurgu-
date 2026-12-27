@@ -190,5 +190,9 @@ test('check tells of noise that is heard', async () => {
   const [noise, ...rest] = await said();
   assert.match(noise, /^note: the noise in fan lies only \d+ dB under the voice; denoise c1 /);
   assert.deepEqual(rest, []);
+  // In a drawing nothing is heard but what was written: its wind is no noise.
+  const p2 = openProject(p.dir);
+  p2.sources.fan.path = 'cizim/fan.mp4';
+  assert.deepEqual((await check(p2)).lines.filter((l) => /noise in/.test(l)), []);
   assert.deepEqual(await said('denoise c1'), []);
 });

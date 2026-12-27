@@ -22,7 +22,7 @@ import { clipStarts, isContinuous, melting, seenParts } from './timeline.mjs';
 import { UserError } from './errors.mjs';
 import { readFrames } from './ff.mjs';
 import { proxyFile } from './ingest.mjs';
-import { isDrawn, originOf } from './project.mjs';
+import { wasDrawn } from './project.mjs';
 import { fmt } from './timeparse.mjs';
 import { toneOf } from './tone.mjs';
 
@@ -46,8 +46,6 @@ const middle = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
 // ---- what is seen and heard
 
 const PLAIN = { zoom: 1 };
-// What was drawn has the colours and the movement somebody wrote: no advice for a camera.
-const wasDrawn = (p, id) => { const of = originOf(p, id); return !!p.sources[of] && isDrawn(p, of); };
 const framed = (a, b) => ['fit', 'x', 'y', 'zoom', ...SHAPES].every((k) => (a[k] ?? PLAIN[k] ?? 0) === (b[k] ?? PLAIN[k] ?? 0));
 
 // The timeline cut up where the picture changes: shots, each made of parts { c, s, a, b, from, to }, a clip or a picture

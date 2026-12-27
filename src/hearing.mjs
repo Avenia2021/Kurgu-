@@ -7,7 +7,7 @@ import { metas, pcmFile, readLevels, readMeta } from './ingest.mjs';
 import { along, gainFor, gainsOf, phrasesOf } from './level.mjs';
 import { USUAL } from './ops.mjs';
 import { paced } from './pace.mjs';
-import { writeAtomic } from './project.mjs';
+import { wasDrawn, writeAtomic } from './project.mjs';
 import { duration, levelsIn, soundSpans } from './timeline.mjs';
 import { fmt } from './timeparse.mjs';
 import { profileOf } from './voice.mjs';
@@ -218,7 +218,8 @@ export function voiceNotes(project) {
   const [recordings, noise] = [new Map(), new Map()];
   const [metaOf, own] = [metas(p), metas(project)];
   for (const { c, in: from, out } of [...clipsOf(state), ...guests(state)]) {
-    const audio = isOff(c) || c.denoise ? null : metaOf(c.src)?.audio;
+    // What a drawing sounds like was written: its wind is no noise.
+    const audio = isOff(c) || c.denoise || wasDrawn(p, c.src) ? null : metaOf(c.src)?.audio;
     if (!audio || isSteady(audio)) continue;
     const name = c.of ?? c.src;
     const [parts, speed] = [recordings.get(name) ?? floors(readLevels(project, name)), p.sources[c.src].speed ?? 1];

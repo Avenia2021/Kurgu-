@@ -4,6 +4,7 @@ import { cleaned, isChanged, isSteady } from './audio.mjs';
 import { nameAll } from './framing.mjs';
 import { raisedBy } from './hearing.mjs';
 import { metas, pcmFile } from './ingest.mjs';
+import { wasDrawn } from './project.mjs';
 import { cutOff, humOf } from './spectrum.mjs';
 import { tapes } from './stretch.mjs';
 import { fmt } from './timeparse.mjs';
@@ -51,8 +52,9 @@ export async function faultNotes(p, { sounds, a, b, fps, over, most }) {
   }
 
   // What was recorded in one go hums all along, or from some moment on.
-  const made = await tapes(p, voices.filter((v) => isChanged(v.c)).map((v) => ({ v, pcm: v.c.src, in: v.in, out: v.in + v.n, ...cleaned(v.c) })));
-  const parts = [...voices.filter((v) => !isChanged(v.c)).map(recorded), ...made.map((t) => part(t.v, t.pcm, t.in, 1 / fps))];
+  const recordings = voices.filter((v) => !wasDrawn(p, v.c.src)); // a hum in a drawing was written: an oven, a fridge
+  const made = await tapes(p, recordings.filter((v) => isChanged(v.c)).map((v) => ({ v, pcm: v.c.src, in: v.in, out: v.in + v.n, ...cleaned(v.c) })));
+  const parts = [...recordings.filter((v) => !isChanged(v.c)).map(recorded), ...made.map((t) => part(t.v, t.pcm, t.in, 1 / fps))];
   for (const group of Map.groupBy(parts, ({ v: { c } }) => `${p.sources[c.src].of ?? c.src} ${c.denoise ?? 0} ${c.voice ?? 0} ${c.level ?? 0} ${c.eq ?? ''} ${c.air ?? ''} ${c.pitch ?? 0}`).values()) {
     const { src, level } = group[0].v.c;
     const hum = humOf(group, { loud: audio(group[0].v).speech + raisedBy(p, p.sources[src].of ?? src, level) });

@@ -20,18 +20,20 @@ const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
 // Windows refuses to replace or remove what another program has open. Virus scanners do so for a moment,
-// and a program that was just stopped lets go a little later.
-function patiently(work, tries) {
+// and a program that was just stopped lets go a little later. It is tried often to the end: who waits longer every time misses the short
+// moments in which a file that is read again and again is free.
+function patiently(work, patience) {
+  const end = performance.now() + patience;
   for (let i = 1; ; i++) {
     try { return work(); } catch (e) {
-      if (!(BUSY.has(e.code) || e.code === 'ENOTEMPTY') || i >= tries) throw e;
-      wait(20 * i);
+      if (!(BUSY.has(e.code) || e.code === 'ENOTEMPTY') || performance.now() >= end) throw e;
+      wait(Math.min(2 * i, 5 + 20 * Math.random()));
     }
   }
 }
-export const replaceFile = (from, to, { tries = 12 } = {}) => patiently(() => renameSync(from, to), tries);
+export const replaceFile = (from, to, { patience = 1500 } = {}) => patiently(() => renameSync(from, to), patience);
 // rmSync has a patience of its own, but does not wait between its tries.
-export const removeFolder = (dir, { tries = 12 } = {}) => patiently(() => rmSync(dir, { recursive: true, force: true }), tries);
+export const removeFolder = (dir, { patience = 1500 } = {}) => patiently(() => rmSync(dir, { recursive: true, force: true }), patience);
 
 // Puts a finished file where the user asked for it, also on another drive.
 export function moveInto(from, to) {
@@ -55,7 +57,7 @@ export function writeAtomic(file, data) {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, data);
   // On a busy computer others may read it for seconds.
-  try { replaceFile(tmp, file, { tries: 20 }); } catch (e) {
+  try { replaceFile(tmp, file, { patience: 5000 }); } catch (e) {
     rmSync(tmp, { force: true });
     if (BUSY.has(e.code)) fail(`cannot write ${file}: it is open in another program, or the folder is read-only`);
     throw e;
@@ -214,6 +216,9 @@ export function rateOf(p, id) {
 // Where the scenes lie that are written as code (drawing.mjs). Nobody filmed them, so nobody has to get to know them.
 export const DRAWN = 'cizim';
 export const isDrawn = (p, id) => p.sources[id].path.startsWith(`${DRAWN}/`);
+// Also what was made of it: another speed, backwards, a standing picture. It has the colours, the movement and the sound that somebody wrote: no
+// advice for a camera or a microphone.
+export const wasDrawn = (p, id) => { const of = originOf(p, id); return !!p.sources[of] && isDrawn(p, of); };
 export const filmed = (p) => Object.keys(p.sources).filter((id) => !p.sources[id].made);
 
 export function sourcePath(p, id) {

@@ -105,6 +105,8 @@ describe('the picture of a sound', { concurrency: 2 }, () => {
     const lines = async (target) => (await look(p, { target, sound: true })).lines.join('\n');
     assert.match(await lines('ugultulu'), /^hum: 50 Hz and its multiples stand out by \d+ dB; denoise takes them down$/m);
     assert.match(await lines('amerika'), /^hum: 60 Hz /m);
+    p.sources.amerika.path = 'cizim/amerika.mp4';
+    assert.doesNotMatch(await lines('amerika'), /hum/, 'in a drawing it was written');
     const loud = await lines('patlak');
     assert.match(loud, /^distorted, it was recorded too loud \(vol does not mend that\): 2\.\d\d-2\.\d\d$/m);
     assert.doesNotMatch(loud, /hum/);
