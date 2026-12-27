@@ -235,6 +235,7 @@ Aşağısı `kurgu`nun kendisini geliştirenler için.
   Claude'un işini keser; kullanıcınınkine dokunmaz.
 - Claude'un koyduğu ve `review`ın daha bakmadığı klipleri `desk.mjs` içindeki `fresh` bilir; her `do` cevabının sonunda söylenir (`unseen`).
   Yalnız talimatta yazınca kısa filmde gözden geçirmeyi atlıyordu.
+  `clear`den sonra adlar baştan verilir: aynı adlı klip orada yenidir.
 - Her Claude'un kendi anahtarı vardır (`server.mjs` içindeki `tool`) ve yalnız kendi projesine açılır. Proje kapanınca anahtar da
   kapanır; arkada kalan bir Claude başka projeye yazamaz.
 - İş sürerken başka proje açılmaz: `house.mjs` isteği `wish` olarak sayfaya verir, sayfa sorar. İşin ne olduğunu `desk.doing` söyler.

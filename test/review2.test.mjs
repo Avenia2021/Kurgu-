@@ -123,7 +123,7 @@ describe('second review, with files', { concurrency: 4 }, () => {
     assert.deepEqual(await noise('add fan 0-10'), []);
     // Only the second of these two clips.
     const [late] = await noise('add fan 0-10 13-23');
-    assert.match(late, /noise in fan lies only \d+ dB under the voice; denoise c3 takes it down/);
+    assert.match(late, /noise in fan lies only \d+ dB under the voice; denoise c2 takes it down/);
     // Cutting out the pauses does not make a noise of what is left.
     assert.deepEqual(await noise('add fan 0-1.2 2-3.2 4-5.2 6-7.2'), []);
   });

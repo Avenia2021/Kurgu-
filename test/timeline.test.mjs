@@ -56,11 +56,13 @@ test('add validates the source and its length', () => {
   assert.deepEqual(clips(run('add cekim 50-60.3').state), ['c1:cekim:50-60']);
 });
 
-test('after clear the numbers go on, and that is told', () => {
+test('after clear the names begin again, as whoever lays the film out anew counts them', () => {
   assert.deepEqual(run('clear').lines, ['cleared the timeline']);
-  assert.deepEqual(run('add cekim 1-3 5-8; clear; add cekim 0-1').lines.slice(1).map((l) => l.split(' from')[0]), ['cleared the timeline; the next clip is c3', 'added c3']);
+  const { state, lines } = run("add cekim 1-3 5-8; text 'a' 0-1; clear; add cekim 0-1; text 'b' 0-1; vol c1 -3; settext t1 text='c'");
+  assert.deepEqual(lines.map((l) => l.split(' from')[0])[2], 'cleared the timeline; names begin again at c1');
+  assert.deepEqual([state.clips.map((c) => c.id), state.texts.map((t) => [t.id, t.text])], [['c1'], [['t1', 'c']]]);
+  assert.deepEqual(state.seq, { c: 1, o: 0, t: 1, m: 0 });
 });
-
 test('rm removes clips and never reuses their ids', () => {
   const r = run('add cekim 1-3 5-8 10-12; rm c3 c1; add cekim 20-21');
   assert.deepEqual(clips(r.state), ['c2:cekim:5-8', 'c4:cekim:20-21']);
@@ -283,7 +285,7 @@ test('one bad operation leaves everything untouched', () => {
 
 test('clear empties the timeline but not the canvas', () => {
   const r = run(`add cekim 0-10; text 'A' 1-2; music muzik; clear; add cekim 0-1`).state;
-  assert.deepEqual([clips(r), r.texts, r.music, r.canvas.w], [['c2:cekim:0-1'], [], [], 1920]);
+  assert.deepEqual([clips(r), r.texts, r.music, r.canvas.w], [['c1:cekim:0-1'], [], [], 1920]);
 });
 
 test('a project without a canvas gets the default one', () => {

@@ -1473,7 +1473,10 @@ const APPLY = {
     s.music = [];
     s.ends = {};
     delete s.notes;
-    return `cleared the timeline${s.seq.c ? `; the next clip is c${s.seq.c + 1}` : ''}`;
+    // Nothing is left that has a name, and who lays the film out anew counts from one.
+    const had = s.seq.c;
+    s.seq = { c: 0, o: 0, t: 0, m: 0 };
+    return `cleared the timeline${had ? '; names begin again at c1' : ''}`;
   },
 };
 

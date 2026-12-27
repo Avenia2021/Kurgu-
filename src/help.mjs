@@ -362,7 +362,7 @@ canvas <WxH | 16:9 | 9:16 | 1:1 | 4:5> [fps=24|25|30|50|60] [fit=cover|contain|b
     the names stand for 1920x1080, 1080x1920, 1080x1080 and 1080x1350; fit is for all clips that
     have no fit of their own
 clear
-    takes away everything on the timeline; the canvas stays, and so do captions
+    takes away everything on the timeline; the canvas stays, and so do captions. Names begin again: the next clip is c1
 
 c2..c5 means everything from c2 to c5, wherever clips, overlays (o1), texts (t1) or music (m1) are named.
 Overlays, texts and music follow the picture under them when it moves; music at 0 and a logo over the

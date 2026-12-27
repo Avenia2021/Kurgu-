@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.46.0 (2026-12-27)
+
+- **Baştan dizilen film c1'den başlıyor:** `clear` ile boşaltılan çizelgede kliplerin, yazıların ve müziğin numaraları artık baştan veriliyor. Eskiden kaldığı yerden sürüyordu: filmi baştan dizen yapay zekâ "c1" deyince ya hata alıyor ya da başka bir klibi değiştiriyordu. Eski film yazışmalarında hata veren komutların dörtte biri bundandı.
+
 ## 2.45.0 (2026-12-27)
 
 - **Fikirler aynı yerden başlamasın:** Yeni fikirler için çekilen kura artık klasörde hatırlanıyor. Filmin biçimi, kimin anlattığı ve uyulacak kural, listenin hepsi çıkmadan bir daha gelmiyor; eskiden beşinci turda çekilen biçimlerin yarısı daha önce çıkmış oluyordu.

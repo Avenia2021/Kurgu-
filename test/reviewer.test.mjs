@@ -85,9 +85,9 @@ describe('review', { concurrency: 2 }, () => {
     await edit(p.dir, 'clear; add foto 0-6; add uzun 0-16; add durgun 0-10');
     const q = await readProject(p.dir);
     const r = await review(q);
-    assert.deepEqual(told(r, /photo/), ['0.00 c5 is a photo that stands still for 6.0s; let it move; fit c5 zoom=1..1.15']);
-    assert.deepEqual(told(r, /without a cut/), ['6.00 c6 goes on for 16.0s without a cut and nobody speaks; 3 to 8 are usual; its best part: kurgu best uzun 0.00-16.00 5']);
-    assert.deepEqual(told(r, /nothing moves in/), ['22.00 nothing moves in c7 for 10.0s and nobody speaks, which is long; cut 26.00-32.00']);
+    assert.deepEqual(told(r, /photo/), ['0.00 c1 is a photo that stands still for 6.0s; let it move; fit c1 zoom=1..1.15']);
+    assert.deepEqual(told(r, /without a cut/), ['6.00 c2 goes on for 16.0s without a cut and nobody speaks; 3 to 8 are usual; its best part: kurgu best uzun 0.00-16.00 5']);
+    assert.deepEqual(told(r, /nothing moves in/), ['22.00 nothing moves in c3 for 10.0s and nobody speaks, which is long; cut 26.00-32.00']);
     const after = await follow(q, ...told(r, /photo/));
     assert.deepEqual(told(await review(after), /photo/), []);
   });

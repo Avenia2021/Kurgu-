@@ -378,12 +378,12 @@ describe('in pictures', { concurrency: 3 }, () => {
     writeFileSync(meta('sahne'), JSON.stringify({ ...JSON.parse(readFileSync(meta('sahne'), 'utf8')), scenes: [1.36667] }));
     await edit(p.dir, 'clear; add sahne 0-1.5; add sahne 0-1.5 speed=2');
     assert.deepEqual((await check(openProject(p.dir))).lines.filter((l) => /another scene/.test(l)), [
-      'note: c6 ends with 0.13s of another scene; trim c6 out=1.37', 'note: c7 ends with 0.07s of another scene; trim c7 out=1.40',
+      'note: c1 ends with 0.13s of another scene; trim c1 out=1.37', 'note: c2 ends with 0.07s of another scene; trim c2 out=1.40',
     ]);
     // Two halves of a very short shot: one of them is too much, not both.
     writeFileSync(meta('sahne'), JSON.stringify({ ...JSON.parse(readFileSync(meta('sahne'), 'utf8')), scenes: [1] }));
     await edit(p.dir, 'clear; add sahne 0.8-1.2');
-    assert.deepEqual((await check(openProject(p.dir))).lines.filter((l) => /another scene/.test(l)), ['note: c8 ends with 0.20s of another scene; trim c8 out=1.00']);
+    assert.deepEqual((await check(openProject(p.dir))).lines.filter((l) => /another scene/.test(l)), ['note: c1 ends with 0.20s of another scene; trim c1 out=1.00']);
     await edit(p.dir, 'add sahne 0-1.5; add sahne 0-1.5 speed=2');
     // In footage that flickers all the time no change is another scene.
     writeFileSync(meta('sahne'), JSON.stringify({ ...JSON.parse(readFileSync(meta('sahne'), 'utf8')), scenes: [0.1, 0.4, 0.8, 1.2, 1.4] }));

@@ -109,7 +109,7 @@ describe('as it is drawn', () => {
       const half = mean(at(34));
       assert.ok(half[1] > 105 && half[1] < 235, `${name}: on the way at 34: ${half}`);
     }
-    await edit(dir, 'clear; canvas 180x320 fps=30; add gezen; fit c2 follow=50%,50% at=2');
+    await edit(dir, 'clear; canvas 180x320 fps=30; add gezen; fit c1 follow=50%,50% at=2');
     const { file } = await renderFinal(openProject(dir), { out: join(dir, 'iz.mp4') });
     // What moves 480 pixels to the right in the film stays near the middle.
     const film = grids(file, 18, 32);

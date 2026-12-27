@@ -135,8 +135,8 @@ describe('check', { concurrency: 3 }, () => {
     assert.deepEqual([0, 1, 2, 3].map((k) => [edge(k, 8), edge(k, cw - 10)]), [[37, 37], [43, 103], [48, 108], [113, 113]]);
     assert.deepEqual([4, 5, 6, 7].map((k) => edge(k, 8)), [133, 134, 165, 166]);
     assert.match(r.lines.at(-1), /blue lines = a fade begins and ends/);
-    const q = await edit(p.dir, 'clear; add sahne 0.5-1 1.2-2; fade c5 0.8');
-    assert.match((await check(q.p)).lines.join('\n'), /^note: c4 stands still for the last 0\.40s of the fade to c5: its scene ends there$/m);
+    const q = await edit(p.dir, 'clear; add sahne 0.5-1 1.2-2; fade c2 0.8');
+    assert.match((await check(q.p)).lines.join('\n'), /^note: c1 stands still for the last 0\.40s of the fade to c2: its scene ends there$/m);
     assert.match((await look(q.p, { target: 'tl', when: '0.5' })).lines.join('\n'), /at 0\.50/);
   });
 

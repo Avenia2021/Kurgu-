@@ -777,6 +777,8 @@ export async function openDesk(dir, { tell, claude: how, recycle, sounds, finish
       if (name === 'get' && !result.code && result.lines[0]?.startsWith('page: ')) seenAt.learn(result.lines.join('\n'));
       // What Neon has heard are words the captions may be made of.
       if (['edit', 'draft', 'read', 'net', 'neon', 'ear', 'draw'].includes(lane)) { await reload(); lookAround(); }
+      // After clear the names begin again: c1 is another clip than the c1 before.
+      if (result.lines.some((l) => l.startsWith('cleared the timeline'))) { stood.clear(); fresh.clear(); }
       if (['do', 'draft', 'open'].includes(name) && !result.code) for (const { id } of parts.board?.clips ?? []) if (!stood.has(id)) fresh.add(id);
       if (name === 'review' && !result.code) fresh.clear();
       const notes = byHand.length ? [`note: meanwhile the user changed by hand: ${byHand.splice(0).slice(-30).join('; ')}`] : [];

@@ -82,8 +82,8 @@ describe('review', { concurrency: 3 }, () => {
     const colour = async (ops) => { await edit(p.dir, `clear; ${ops}`); return openProject(p.dir).state.clips.map(({ light, contrast, saturation, warmth }) => [light, contrast, saturation, warmth]).find((c) => c.some((x) => x !== undefined)); };
     // Dark at first, sky from 1 s to 3 s, brown after that.
     for (const part of ['3.1-3.9', '1.1-2.9']) {
-      const plain = await colour(`add foto 0-1; add karanlik ${part}; color c${openProject(p.dir).state.seq.c + 1} like=c${openProject(p.dir).state.seq.c + 2}`);
-      const slow = await colour(`add foto 0-1; add karanlik ${part} speed=0.25; color c${openProject(p.dir).state.seq.c + 1} like=c${openProject(p.dir).state.seq.c + 2}`);
+      const plain = await colour(`add foto 0-1; add karanlik ${part}; color c1 like=c2`);
+      const slow = await colour(`add foto 0-1; add karanlik ${part} speed=0.25; color c1 like=c2`);
       assert.deepEqual(slow, plain, part);
     }
   });

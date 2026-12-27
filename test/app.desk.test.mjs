@@ -110,6 +110,8 @@ describe('the open project', { concurrency: 3 }, () => {
     const said = (what) => `note: ${what} new since the last review; it sees what trembles, is dark or stands out by its sound, so run it before you tell the user that you are done: review`;
     assert.deepEqual(await answers(['do', 'add sessiz 0-1; add say 3-4'], ['do', 'fit c2 zoom=1.2'], ['show'], ['review'], ['do', 'fit c2 zoom=1.3']), [said('c2 c3 are'), said('c2 c3 are'), null, null, null]);
     assert.deepEqual(await answers(['do', 'add say 4-5'], ['do', 'rm c4']), [said('c4 is'), null]);
+    // Laid out anew the clips have the old names, and are new all the same.
+    assert.deepEqual(await answers(['do', 'clear; add say 0-1; add sessiz 0-1']), [said('c1 c2 are')]);
   }, { before: async (dir) => { await readIn('say.mp4', 'sessiz.mp4')(dir); await edit(dir, 'add say 0-2'); } }));
 
   test('a preview that a newer change made useless is broken off, and what is ready of it stays', open(['uzun.mp4'], async ({ dir, post, until, state, w }) => {
