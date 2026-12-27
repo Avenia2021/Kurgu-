@@ -32,6 +32,8 @@ const [FRAMES, MENDS, THOUGHTS] = [24, 8, 12];
 const SILENT = -55;
 // So much of a video may be silent in short pieces before it sounds as if it broke off.
 const BROKEN = 0.3;
+// And so long a hole is heard in a drawn film, in seconds.
+const HOLE = 0.6;
 // What is seen for less than so many seconds flashes by, and is told as that.
 const FLASH = 0.3;
 
@@ -136,7 +138,7 @@ function beginning({ state, shots: [first], silent, fps, sourceTime }) {
   return [{ at: [0, n], text: `nothing moves and nothing is heard for the first ${seconds(n / fps)}s; ${help}` }];
 }
 
-function silences({ state, silent, mute, end, fps }, begun) {
+function silences({ played, shots, state, silent, mute, end, fps }, begun) {
   if (mute) return [{ text: 'there is no sound at all; music or a voice would help: kurgu ingest <file>, then music <name>' }];
   const from = begun[0]?.at[1] ?? 0;
   const holes = silent.map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b - a >= 2 * fps);
@@ -145,7 +147,11 @@ function silences({ state, silent, mute, end, fps }, begun) {
     // None is long, but together they are much of the video. Pauses in what is said are less than that.
     const short = silent.map(([a, b]) => [Math.max(a, from), b]).filter(([a, b]) => b - a >= 0.45 * fps);
     const sum = short.reduce((n, [a, b]) => n + b - a, 0);
-    if (short.length < 3 || sum < BROKEN * end) return [];
+    if (short.length < 3 || sum < BROKEN * end) {
+      // In a drawn film nothing is heard but what somebody has written; a hole in it is one that was forgotten.
+      const holes = !shots.every((s) => s.parts.every(({ c }) => wasDrawn(played, c.src))) ? [] : short.filter(([a, b]) => b - a >= HOLE * fps);
+      return holes.length ? [{ at: holes[0], all: holes, text: `nothing is heard at ${some(holes.map(([a, b]) => `${t(a)}-${t(b)}`), 5)}; the sound of the place (k.bed) would carry over that, unless the silence is the point` }] : [];
+    }
     return [{ at: short[0], all: short, text: `the sound breaks off again and again: nothing is heard for ${seconds(sum / fps)}s of ${seconds(end / fps)}s (${some(short.map(([a, b]) => `${t(a)}-${t(b)}`), 6)}); music, or the sound of the place (in a drawing k.bed), would lie under all of it` }];
   }
   const last = state.music.filter((m) => !isOff(m)).map((m) => ({ id: m.id, at: m.at + m.out - m.in })).find((m) => holes.at(-1)[1] >= end - 1 && Math.abs(m.at - holes.at(-1)[0]) <= fps);
@@ -459,28 +465,33 @@ async function again({ p, fps }) {
 
 // ---- together
 
-// How a drawn film ends: nobody who films holds a picture so still, and whoever draws one often forgets the last seconds. Looked at up to END
-// seconds back; a picture is the same as the last one if hardly a point of the small copy differs by more than its coding does.
-const [END, FROZEN, DIFFERS, POINTS] = [4, 1, 12, 6];
-async function ending({ played, state, shots, silent, fps, end }) {
-  const { c, a, b, from, to } = shots.at(-1).parts.at(-1);
-  if (!wasDrawn(played, c.src) || to < end || moves(c) || c.path) return [];
-  // What lies over it moves by itself, or comes and goes.
-  if (state.overs.some((o) => o.pos && o.end > end - FROZEN * fps)) return [];
-  const since = Math.max(from, ...state.texts.map((t) => t.start).filter((f) => f < end), ...state.texts.map((t) => t.end).filter((f) => f < end));
-  const first = Math.max(a, b - END * fps);
+// Where a drawn film stands still: nobody who films holds a picture so still, and whoever draws one often forgets a second here and there, and the
+// last ones. Two pictures are the same if hardly a point of their small copies differs by more than the coding does.
+const [FROZEN, DIFFERS, POINTS] = [1, 12, 6];
+async function frozen({ played, state, shots, silent, fps, end }, begun) {
   const [W, H] = [180, 320];
-  const seen = [];
-  await readFrames(['-ss', String(first / fps), '-i', played.at(proxyFile(played, c.src)), '-frames:v', String(b - first), '-vf', `scale=${W}:${H},format=gray`], { size: W * H, what: 'review', each: (d) => seen.push(Buffer.from(d)) });
-  if (!seen.length) return []; // the file has got shorter; that is told elsewhere
-  const last = seen.at(-1);
-  const isSame = (d) => { let n = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i] - last[i]) > DIFFERS && ++n > POINTS) return false; return true; };
-  let i = seen.length - 1;
-  while (i > 0 && isSame(seen[i - 1])) i--;
-  const at = Math.max(since, end - (seen.length - i));
-  if (end - at < FROZEN * fps) return [];
-  const mute = silent.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, end) - Math.max(x, at)), 0) / fps;
-  return [{ at: [at, end], text: `the last ${seconds((end - at) / fps)}s are one and the same picture${mute >= 0.5 ? `, and nothing is heard for ${seconds(mute)}s of it` : ''}; let something small go on to the end, seen and heard (steam, a light that breathes, a blink), or end as soon as the words were read twice` }];
+  const isSame = (d, e) => { let n = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i] - e[i]) > DIFFERS && ++n > POINTS) return false; return true; };
+  // A title that comes or goes is something that happens.
+  const happens = state.texts.flatMap((t) => [t.start, t.end]);
+  const found = [];
+  for (const { c, a, b, from } of shots.flatMap((s) => s.parts)) {
+    if (!wasDrawn(played, c.src) || moves(c) || c.path || b - a < FROZEN * fps) continue;
+    let [n, first, was] = [0, 0, null];
+    const over = () => { if (n - first >= FROZEN * fps) found.push([from + first, from + n]); };
+    await readFrames(['-ss', String(a / fps), '-i', played.at(proxyFile(played, c.src)), '-frames:v', String(b - a), '-vf', `scale=${W}:${H},format=gray`], { size: W * H, what: 'review', each: (d) => {
+      if (!was || happens.includes(from + n) || !isSame(d, was)) { over(); first = n; was = Buffer.from(d); }
+      n++;
+    } });
+    over();
+  }
+  // What lies over it moves by itself, and of a beginning in which nothing happens it was said already.
+  const still = found.filter(([x, y]) => !(begun.length && x === 0) && !state.overs.some((o) => o.pos && o.start < y && o.end > x));
+  const last = still.at(-1)?.[1] >= end - 1 ? still.pop() : null;
+  const t = (f) => fmt(f, fps);
+  const notes = still.length ? [{ at: still[0], all: still, text: `the picture stands still at ${some(still.map(([x, y]) => `${t(x)}-${t(y)}`), 5)}; let something small go on there, or make it shorter` }] : [];
+  if (!last) return notes;
+  const mute = silent.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(y, end) - Math.max(x, last[0])), 0) / fps;
+  return [{ at: last, text: `the last ${seconds((last[1] - last[0]) / fps)}s are one and the same picture${mute >= 0.5 ? `, and nothing is heard for ${seconds(mute)}s of it` : ''}; let something small go on to the end, seen and heard (steam, a light that breathes, a blink), or end as soon as the words were read twice` }, ...notes];
 }
 
 const plain = (text) => text.replace(/^note: /, '');
@@ -505,11 +516,11 @@ async function judged(p, seen, { w, out, force }) {
   const begun = beginning(x);
   const doubled = await again(x);
   const lit = await light(x, doubled);
-  const last = await ending(x);
+  const still = await frozen(x, begun);
 
   const mend = gathered([...x.warnings, ...x.flash.map((n) => ({ ...n, kind: 'flash' })), ...list([...loud, ...music])], fps).map((n) => ({ ...n, text: plain(n.text) }));
   const think = [
-    ...begun, ...last, ...silences(x, begun), ...titles(x), ...lit, ...doubled, ...jumps(x), ...pace(x), ...faults(x), ...handheld(x), ...enlarged(x), ...x.still,
+    ...begun, ...still, ...silences(x, begun), ...titles(x), ...lit, ...doubled, ...jumps(x), ...pace(x), ...faults(x), ...handheld(x), ...enlarged(x), ...x.still,
     ...list([...voiceNotes(p), ...sound.filter((s) => !loud.includes(s)), ...framingNotes(p), ...untold(p), ...x.blind.map((id) => `the sound of "${id}" never gets quiet, so it cannot be told whether a cut in it falls inside a word`)]),
   ].map((n) => ({ ...n, text: plain(n.text) }));
 

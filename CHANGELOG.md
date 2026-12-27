@@ -3,6 +3,10 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.42.0 (2026-12-27)
+
+- **Ortada da donmayan, susmayan filmler:** `review` çizilen filmde bir saniyeden uzun kıpırtısız kalan her yeri ve 0,6 saniyeden uzun her sessizliği saniyesiyle söylüyor. Eski deneme filmlerini izleyenlerin en sık bulduğu iki kusur bunlardı.
+
 ## 2.41.0 (2026-12-27)
 
 - **Sonu donmayan filmler:** Çizimle biten bir filmde son görüntü bir saniyeden uzun kıpırtısız kalıyorsa `review` bunu, ne kadarının sessiz geçtiğiyle birlikte söylüyor. Eski deneme filmlerinin üçte biri böyle bitiyordu.

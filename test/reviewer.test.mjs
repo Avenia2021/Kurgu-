@@ -201,6 +201,20 @@ describe('review', { concurrency: 2 }, () => {
     assert.deepEqual([moving, filmedOne, cut], ['', '', '']);
   });
 
+  test('a drawn film that stands still in the middle, or falls silent for a moment, hears where; a recording does not', async () => {
+    const said = async ({ stops = false, drawn = true, ops = 'add bir', sound = '1' } = {}) => {
+      const p = await filmed([['bir', [{ seed: 1, seconds: 6, way: (t) => [(stops ? Math.min(t, 2) + Math.max(0, t - 3.5) : t) * 8, 0] }], tone(sound, 6)]], { ops });
+      if (drawn) p.sources.bir.path = 'cizim/bir.mp4';
+      return told(await review(p), /stands still at|nothing is heard/).join('|');
+    };
+    const [still, titled, quiet, goes, filmedOne, talk] = await Promise.all([
+      said({ stops: true }), said({ stops: true, ops: "add bir; text 'Bir' 2.7-5" }), said({ sound: 'lt(t,2)+gt(t,2.9)' }), said(), said({ stops: true, drawn: false, sound: 'lt(t,2)+gt(t,2.9)' }), said({ sound: 'lt(t,2)+gt(t,2.4)' }),
+    ]);
+    assert.match(still, /^(1\.9\d|2\.0\d) the picture stands still at (1\.9|2\.0)\d-3\.[45]\d; let something small go on/);
+    assert.match(quiet, /^2\.\d\d nothing is heard at 2\.\d\d-2\.\d\d; .*k\.bed/);
+    assert.deepEqual([titled, goes, filmedOne, talk], ['', '', '', ''], 'a title that comes is something that happens');
+  });
+
   test('one dark recording is one line, and what is wrong for a moment is told with its time', async () => {
     const p = await filmed([['gece', [{ seed: 1, seconds: 6, light: () => 0.12, way: (t) => [2 * t, 0] }]], ['bulanik', [slow(2, { seconds: 5, soft: (t) => (t >= 2 && t < 3 ? 4 : 0) })]]], {
       ops: `add gece ${Array.from({ length: 8 }, (_, i) => `${(i * 0.7).toFixed(1)}-${(i * 0.7 + 0.5).toFixed(1)}`).join(' ')}; add bulanik`,
