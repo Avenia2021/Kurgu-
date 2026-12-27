@@ -382,6 +382,14 @@ test('a loop that only looks for ideas is ended at once with "/dur"', () => stud
   s.say({ text: '/dur' });
   await until((x) => !x.run && !x.loop);
 }, { plan: [['The loop is on', 'WAIT 60000']], minute: 60_000 }));
+test('what is stopped while the lots are still drawn is never asked', () => studio(async ({ s, until, sent, dir }) => {
+  s.think();
+  assert.equal(s.working, true, 'it is at work from the first moment');
+  s.stopTalk();
+  await until((x) => !x.talk.busy);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.deepEqual([sent().length, s.working, readStudio(dir).ideas.length], [0, false, 0]);
+}, { plan: [['only gather', 'WAIT 60000']] }));
 test('ideas are gathered first and chosen from in a second answer, and only that one is shown', () => studio(async ({ s, until, sent, dir }) => {
   s.think();
   const p = await until((x) => x.ideas.length === 1 && !x.talk.busy);

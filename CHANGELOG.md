@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.45.0 (2026-12-27)
+
+- **Fikirler aynı yerden başlamasın:** Yeni fikirler için çekilen kura artık klasörde hatırlanıyor. Filmin biçimi, kimin anlattığı ve uyulacak kural, listenin hepsi çıkmadan bir daha gelmiyor; eskiden beşinci turda çekilen biçimlerin yarısı daha önce çıkmış oluyordu.
+- **Başka başka görünüşler:** Kuraya, çizilen filmin nasıl görüneceği de eklendi: kara tahtada tebeşir, iki renk baskı, kumaşta dikiş, vitray, mürekkep, ışıklı pano gibi 18 görünüş. Kendi hallerine kalınca çoğu kâğıt kesiyordu.
+
 ## 2.44.0 (2026-12-27)
 
 - **Çizimin kendi sesi gürültü sayılmıyor:** `review`, `k.bed` ile konan rüzgârı, sokağı ya da ateşi "gürültü" sanıp `denoise` öneriyordu; izleyenler de bunu kusur diye yazıyordu. Çizilen filmde artık gürültü ve uğultu notu çıkmıyor, çekilen videoda aynen duruyor.

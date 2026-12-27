@@ -9,7 +9,24 @@ const lots = (text) => text.split('\n').filter((l) => l.startsWith('   - '));
 test('each time others are drawn, none of them twice', () => {
   const sets = Array.from({ length: 8 }, () => lots(gather(3, [])).join('\n'));
   assert.equal(new Set(sets).size, 8);
-  for (const s of sets) for (const at of [0, 1, 2]) { const parts = s.split('\n').map((l) => l.split(' / ')[at]); assert.equal(parts.length, 6); assert.equal(new Set(parts).size, 6); }
+  for (const s of sets) for (const at of [0, 1, 2, 3]) { const parts = s.split('\n').map((l) => l.split(' / ')[at]); assert.equal(parts.length, 6); assert.equal(new Set(parts).size, 6); }
+});
+test('nothing is drawn again before all of it was', () => {
+  const kept = {};
+  const rounds = Array.from({ length: 5 }, () => lots(gather(3, [], undefined, kept)).map((l) => l.slice(5).split(' / ')));
+  const forms = rounds.flat().map((r) => r[0]);
+  assert.equal(new Set(forms).size, 30, 'five times six are all thirty');
+  const looks = rounds.slice(0, 3).flat().map((r) => r[3]);
+  assert.equal(new Set(looks).size, looks.length);
+  const eyes = rounds.flat().map((r) => r[1]);
+  assert.ok(new Set(eyes.slice(0, 12)).size === 12);
+  for (const r of rounds) assert.equal(new Set(r.map((x) => x[1])).size, 6, 'not twice in one list where a new round begins either');
+  // It is kept as plain words, and what is no longer in the list does not matter.
+  assert.deepEqual(JSON.parse(JSON.stringify(kept)), kept);
+  assert.equal(lots(gather(3, [], undefined, { forms: ['gone'], eyes: 'broken' })).length, 6);
+  const posts = {};
+  const turns = [1, 2].flatMap(() => lots(gatherPosts(3, [], undefined, posts)));
+  assert.equal(new Set(turns).size, 12);
 });
 test('posts are thought up in the same two answers, as pictures', () => {
   assert.match(gatherPosts(3, []), /POSTS[\s\S]*store nothing yet[\s\S]*forbidden/);

@@ -121,7 +121,8 @@ export function openIdeas(root, { hands, claude: how, way, tell, changed, patien
     get busy() { return talk.busy; },
     // show: what the talk shows as said, if not the text itself. alone: nobody is there who could answer a question.
     // Is done with the answer: { text, trouble, stopped, added: the ids of new ideas }.
-    // first: what has to be answered before it. That answer is not shown.
+    // first: what has to be answered before it. That answer is not shown. It may be a function that takes a moment: the work has begun all the same,
+    // so that it can be stopped then too.
     say({ text, first, about, show = text, alone = false }) {
       if (turn) return Promise.reject(new UserError('Claude is still answering here; wait for that or stop it'));
       if (!it || model !== how.model()) {
@@ -136,8 +137,11 @@ export function openIdeas(root, { hands, claude: how, way, tell, changed, patien
         turn = { about, alone, done, next: first && `${head}\n${text}`, seen: new Set(readStudio(root).ideas.map((i) => i.id)), stop: new AbortController(), commands: new Set() };
         set({ busy: true, live: { text: '', doing: first ? 'Fikir topluyor' : 'Düşünüyor' }, items: [...talk.items, { who: alone ? 'loop' : 'you', text: show, ...(about ? { about } : {}) }].slice(-KEPT) });
         save();
-        it.say(`${head}\n${first ?? text}`, [], sofar);
         alive();
+        const mine = turn;
+        const send = (words) => { if (turn !== mine || closed) return; if (mine.stop.signal.aborted) over({ text: '', trouble: null, stopped: true, by }); else it.say(`${head}\n${words}`, [], sofar); };
+        if (typeof first === 'function') Promise.resolve().then(first).then(send).catch((e) => { console.error(e); if (turn === mine && !closed) over({ text: '', trouble: 'server', by }); });
+        else send(first ?? text);
       });
     },
     stop: quit,

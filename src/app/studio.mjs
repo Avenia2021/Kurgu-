@@ -70,6 +70,8 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
   const hands = openHands({ dir: root });
   const ideas = openIdeas(root, { hands, claude: { ...claude, guide: claude.guides.ideas }, way, patience, changed: look, tell: (talk) => set({ talk }) });
   parts.talk = ideas.talk;
+  // What is drawn by lot is remembered, so that the next time others come.
+  const lotsFor = (how, n) => changeStudio(root, (s) => how(n, s.ideas, undefined, s.lots ??= {}));
   const change = async (id, fn) => { await changeStudio(root, (s) => fn(findIdea(s, id), s)); look(); };
 
   // ---- the finished films
@@ -208,7 +210,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     try {
       return await withClaude(async () => {
         const wished = () => (parts.loop?.wish ? `\n\nWhat the user wants of all films of this loop:\n${parts.loop.wish}` : '');
-        const said = await ideas.say({ alone: true, show: 'Döngü: yeni fikirler düşün.', first: `Nobody is here: ask nothing. If recordings have no note, get to know them first. ${gather(3, readStudio(root).ideas)}${wished()}`, text: `The loop is on and nobody is here: ask nothing. ${THINK(3)}${wished()}` });
+        const said = await ideas.say({ alone: true, show: 'Döngü: yeni fikirler düşün.', first: async () => `Nobody is here: ask nothing. If recordings have no note, get to know them first. ${await lotsFor(gather, 3)}${wished()}`, text: `The loop is on and nobody is here: ask nothing. ${THINK(3)}${wished()}` });
         if (said.stopped || signal.aborted) throw stopped();
         if (said.trouble) throw troubled(said);
         await changeStudio(root, (s) => { for (const i of s.ideas) if (said.added.includes(i.id)) i.by = 'loop'; });
@@ -299,12 +301,12 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
         if (ideas.busy) fail('Claude is still answering here; wait for that or stop it');
         const fresh = parts.known.fresh.length;
         // A post can be drawn from nothing: not even a recording has to be there.
-        return hands.ask('films', 'create').then(() => { ideas.say({ show: 'Post fikirleri üret.', first: `${fresh ? `${KNOW} ` : ''}${gatherPosts(3, readStudio(root).ideas)}`, text: THINK_POSTS(3) }).catch(() => {}); });
+        return hands.ask('films', 'create').then(() => { ideas.say({ show: 'Post fikirleri üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gatherPosts, 3)}`, text: THINK_POSTS(3) }).catch(() => {}); });
       }
       if (!parts.known.files) fail('nothing is read in here yet; a film needs recordings');
       const fresh = parts.known.fresh.length;
       const n = fresh && !parts.ideas.length ? 6 : 4;
-      ideas.say({ show: fresh ? 'Çekimleri tanı ve fikir üret.' : 'Yeni fikirler üret.', first: `${fresh ? `${KNOW} ` : ''}${gather(n, readStudio(root).ideas)}`, text: THINK(n) }).catch(() => {});
+      ideas.say({ show: fresh ? 'Çekimleri tanı ve fikir üret.' : 'Yeni fikirler üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gather, n)}`, text: THINK(n) }).catch(() => {});
       return null;
     },
     say({ text, id }) {
@@ -389,7 +391,7 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
     // One idea for a day, which counts as approved, and is made at once. slot: the day, by which it is found again.
     async commission({ slot, text, show }) {
       if (ideas.busy) throw Object.assign(new UserError('Claude is still answering here; wait for that or stop it'), { code: 'BUSY' });
-      const said = await ideas.say({ alone: true, show, first: `Nobody is here: ask nothing. ${parts.known.fresh.length ? 'First get to know the recordings that have no note. ' : ''}What comes in the next message, and has to fit all you gather:\n${text}\n\n${gather(1, readStudio(root).ideas)}`, text: `Nobody is here: ask nothing. ${text}\n\n${choose(1)}` });
+      const said = await ideas.say({ alone: true, show, first: async () => `Nobody is here: ask nothing. ${parts.known.fresh.length ? 'First get to know the recordings that have no note. ' : ''}What comes in the next message, and has to fit all you gather:\n${text}\n\n${await lotsFor(gather, 1)}`, text: `Nobody is here: ask nothing. ${text}\n\n${choose(1)}` });
       if (said.stopped) throw stopped();
       if (said.trouble) { const e = troubled(said); throw Object.assign(e, { message: whyNot(e), isTurkish: true }); }
       const id = said.added.find((x) => { const i = findIdea(readStudio(root), x); return i.scenes.length && !isPost(i); }) ?? fail(`${namesOf(said.by ?? byOf(claude.model())).name} had no idea this time`);

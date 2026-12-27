@@ -319,7 +319,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   yeni biri iki hali hangisinin yeni olduğunu bilmeden, önce ikisinde de gördüğünü sahne sahne sayarak (`COUNT`) karşılaştırır, daha iyi olmayan geri alınır. Süre yalnız çalışılan zamandır (`work.spent`).
 - İkinci izlemeyi filmi tanıyan yapar (`maker.mjs` içindeki `viewer`); araya kapanma ya da başka bir yapan girdiyse yenisi açılır ve her şey ona anlatılır.
 - Fikir iki cevapta istenir (`ideas.mjs` içindeki `first`): önce uzun liste (`sparks.mjs` içindeki `gather`), sonra eleme (`choose`). Tek mesajda istenince ChatGPT ilk
-  aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir.
+  aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir. Çekilen kura
+  `studyo.json` içindeki `lots`ta durur (`lotsFor`): listenin hepsi çıkmadan hiçbiri yeniden çekilmez.
 - Filmi yapan notları ve kaynakları, ilk izleyen de çizelgeyi, `review`ı ve filmin karelerini ilk mesajda hazır bulur (`maker.mjs` içindeki `known`). Bakılamayan şey filmi
   durdurmaz, kendileri bakar.
 - İlk izleyen önce her sahnede ne gördüğünü sayarak yazar (`SEEN`), sonra kusurları ve zayıf sahneleri ayrı söyler: "kopan geri gelmesin" kuralını okumak ChatGPT'ye yetmedi, saydırınca iki denemede de buldu. Kusur yoksa bunu `isNothing` anlar. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
