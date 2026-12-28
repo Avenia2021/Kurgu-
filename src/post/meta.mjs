@@ -1,8 +1,8 @@
 // Instagram and Facebook. Both are of Meta: the same door, the same key of the page, and the film goes to a door of its own.
 import { call, Refused, until } from './line.mjs';
 
-const VERSION = 'v27.0';
-const GRAPH = `https://graph.facebook.com/${VERSION}`;
+export const VERSION = 'v27.0';
+export const GRAPH = `https://graph.facebook.com/${VERSION}`;
 const VIDEO = `https://graph-video.facebook.com/${VERSION}`;
 const auth = ({ creds }) => ({ authorization: `OAuth ${creds.accessToken}` });
 const seconds = (ms) => Math.round(ms / 1000);

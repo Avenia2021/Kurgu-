@@ -35,11 +35,10 @@ after(() => net?.close());
 describe('the calendar', { concurrency: 2, skip }, () => {
   test('the accounts are taken, and a film goes out with the words Claude wrote and the user changed', open('add say 0-3', async ({ page, home, dir, asked }) => {
     await ready({ page, home, dir });
-    await has(page, '#days', 'Önce sağdaki düğmeyle hesaplarını al');
+    await has(page, '#days', 'Önce sağdaki düğmeyle hesaplarını bağla');
     await shot(page, '1-boş');
     await page.click('#take');
     await has(page, '#accounts', 'Örnek <b>Sayfa</b>');
-    assert.equal(await page.evaluate(() => document.querySelector('#take').innerText), 'Panelden yeniden al');
     await page.click('#sharefilm');
     await press(page, '#films li', 'Paylaş');
     await has(page, '#share', 'Sayaç');

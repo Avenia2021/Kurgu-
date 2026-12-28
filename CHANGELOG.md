@@ -3,6 +3,12 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.47.0 (2026-12-28)
+
+- **Hesaplar doğrudan bağlanıyor:** Takvim'deki "Hesap bağla" ile Instagram, Facebook, YouTube, LinkedIn ve TikTok hesapları panele uğramadan bağlanıyor. Platformun sayfasından alınan iki kod bir kez yazılıyor, giriş kullanıcının kendi tarayıcısında yapılıyor, gerisi kendiliğinden geliyor. Gelmezse adres çubuğundaki adresi yapıştırmak yetiyor. Meta ve LinkedIn'de hazır anahtar da yapıştırılabiliyor.
+- **Süresi dolan giriş** aynı yerden, "Yeniden bağla" ile yenileniyor. Hesap aynı hesap kalıyor, takvimde bekleyen filmler yerinde duruyor. İsteyen için "Panelden al" da duruyor.
+- **Stüdyo'nun çekim yazısı anlaşılır oldu:** "72 çekimin 0 tanesini tanıyorum" yerine çekimlerin orada olduğunu, yapay zekânın kaçını izlediğini ayrı ayrı söylüyor.
+
 ## 2.46.0 (2026-12-27)
 
 - **Baştan dizilen film c1'den başlıyor:** `clear` ile boşaltılan çizelgede kliplerin, yazıların ve müziğin numaraları artık baştan veriliyor. Eskiden kaldığı yerden sürüyordu: filmi baştan dizen yapay zekâ "c1" deyince ya hata alıyor ya da başka bir klibi değiştiriyordu. Eski film yazışmalarında hata veren komutların dörtte biri bundandı.

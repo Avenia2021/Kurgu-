@@ -3,6 +3,7 @@ import { $, act, address, button, el, length, post, shapeOf, toast, twice } from
 import { on, state } from './store.js';
 import { maker } from './makers.js';
 import { showIdea } from './studio.js';
+import { CONNECT, connectAccount } from './signin.js';
 
 const sheet = $('#share');
 export const PLACE = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn', tiktok: 'TikTok' };
@@ -27,7 +28,7 @@ export async function takeAccounts(e) {
   } catch (err) { toast(err.message); }
   if (b) b.disabled = false;
 }
-export const TAKE = 'Hesapları panelden al';
+export const TAKE = 'Panelden al';
 
 // ---- what a post is about to do or has done, in words
 
@@ -115,7 +116,7 @@ function follow() {
 
 function accountRows(sends, p) {
   const list = accountsNow();
-  if (!list.length) return [el('p', {}, 'Daha hesap yok. Sosyal medya panelinde bağlı olan hesapları buraya alabilirsin; panele dokunulmaz.'), button(TAKE, takeAccounts, { class: 'main' })];
+  if (!list.length) return [el('p', {}, 'Daha hesap yok. Paylaşmak için önce bir hesap bağla.'), button(CONNECT, () => connectAccount(), { class: 'main' })];
   return [el('ul', { class: 'accounts' }, list.map((a) => {
     const file = sends[a.id] ?? suits(a, open.name);
     const choice = kin(open.name);

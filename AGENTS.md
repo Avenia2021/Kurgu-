@@ -377,6 +377,10 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   yükler. Bir gün, kuralın adı ve tarihiyle tanınır (`slotOf`), saatiyle değil.
 - Anahtarlar `accounts.json` içinde şifreli durur, onu açan anahtar Windows'a kilitlidir (`vault.mjs`, `windows.seal`). Anahtar hiçbir yere yazılmaz ve sayfaya gitmez: sayfa yalnız
   `vault.list()`'i görür. Paneli `panel.mjs` okur, veritabanının kopyasından; panele hiç yazılmaz ve yalnız kullanıcı düğmeye basınca okunur.
+- Doğrudan giriş (`src/post/doors.mjs` platformların kapıları, `src/app/signin.mjs` gidiş ve dönüş, `app/signin.js` sayfa): giriş kullanıcının tarayıcısında ve onun kendi uygulamasıyla olur, şifre buraya hiç gelmez. Dönüş
+  yalnız bu bilgisayarın içinden ve o girişin kendi `state`'iyle kabul edilir; `localhost` olmayan adreste kullanıcı son adresi yapıştırır. Uygulama ancak giriş olunca saklanır, sırrı sayfaya geri gitmez, platformun
+  hata metninden silinir (`said`). Anahtar yalnız verildiği uygulamayla yenilenir: uygulama değişince geride kalan hesap eskisini saklar (`vault.put`). Hesabın kimliği (`remote`) panelinkiyle aynı biçimdedir.
+- `explorer.exe` 260 harften uzun adresi keser, bu yüzden sayfaları `openPage` içinde `rundll32` açar.
 - Metni yazan Claude'un hiç aracı yoktur (`bare`, `wording.mjs`); cevabı iki parçadır, komut sayılmaz.
 - Kural, filmini `studio.commission` ile yaptırır. Pencere kapalıyken kuralın klasörünü `house.studioOf` açar; pencere açıkken hangi klasörün açık olduğuna kullanıcı karar verir.
 - Bekleyen bir şey varken süreç penceresiz kalır (`house.waiting`, `app.mjs` içindeki `serve`). Diskteki sürüm değişince, işi ve penceresi yoksa kendini yeniden başlatır (`renew`).

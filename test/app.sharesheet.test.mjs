@@ -135,12 +135,15 @@ describe('the sheet of a post', { concurrency: 2, skip }, () => {
     await has(page, '#share .status', 'yeniden denenecek');
   }, { accounts: [{ ...ACCOUNTS[0], remote: '77' }] }));
 
-  test('accounts that come while a text is being written leave it alone', sheet(() => [], async ({ page, home }) => {
+  test('accounts that come while a text is being written leave it alone', sheet(() => [], async ({ page, home, post }) => {
     makePanel(join(home, 'Masaüstü'), { accounts: ACCOUNTS }).db.close();
     await page.click('#sharefilm');
     await press(page, '#films li', 'Paylaş');
     await fill(page, '#sharetext', 'Baştan yazdım');
-    await press(page, '#share .who', 'Hesapları panelden al');
+    await press(page, '#share .who', 'Hesap bağla');
+    await has(page, '#signin', 'YouTube');
+    await press(page, '#signin', 'Kapat');
+    assert.equal((await post('calendar', { does: 'takeAccounts' })).status, 200);
     await page.until(() => document.querySelectorAll('#share .accounts li').length === 3);
     assert.equal(await page.evaluate(() => document.querySelector('#sharetext').value), 'Baştan yazdım');
     await has(page, '#shareit', 'Şimdi paylaş');

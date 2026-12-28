@@ -64,7 +64,7 @@ bu bilgisayarda Edge ya da Chrome olması yeter.
 
 Bitmiş filmleri paylaşan ekran.
 
-1. **Hesapları panelden al.** Sosyal medya panelinde bağlı hesaplarını buraya getirir. Panele dokunmaz; hesaba giriş orada yapılır.
+1. **Hesap bağla.** Platformun geliştirici sayfasından aldığın iki kodu yazarsın, sonra kendi tarayıcında giriş yaparsın. Kodu nasıl alacağın pencerede adım adım yazar. Şifreni Kurgu görmez.
 2. Bir filmin yanındaki **Paylaş**'a bas: hesapları seç, metni yaz ya da Claude'a yazdır, "Şimdi" ya da ileri bir gün de.
 3. İstersen **Kural koy**: hangi günler, saat kaçta, nasıl bir film. Kurgu filmi birkaç gün önceden yapar ve onayını bekler. Onaylamadığın
    film paylaşılmaz. "Kendiliğinden paylaş" dediğin kuralın filmleri sorulmadan gider.

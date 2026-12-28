@@ -49,14 +49,22 @@ export async function openVault({ home, seal, unseal, wait = sleep }) {
     get lost() { return lost; },
     // ends: when the user has to sign in again; null where the key renews itself or has no end.
     list: () => state.accounts.map(({ id, platform, name, creds, expires, trouble }) => ({ id, platform, name, ends: expires && !creds.refreshToken ? expires : null, trouble: trouble ?? null })),
-    get(id) { const a = state.accounts.find((x) => x.id === id); return a ? { ...a, app: state.apps[a.platform] } : null; },
+    get(id) { const a = state.accounts.find((x) => x.id === id); return a ? { ...a, app: a.app ?? state.apps[a.platform] } : null; },
+    // The user's own program at a place, by the name of its door (doors.mjs).
+    app: (door) => state.apps[door] ?? null,
     // Takes accounts in; one that is here already gets its new keys and stays the one it was.
     put: (accounts, apps = {}) => change(() => {
       let [fresh, renewed] = [0, 0];
+      // A key is renewed only with the program it was given to: those that stay behind keep the old one.
+      for (const a of state.accounts) {
+        const [had, comes] = [a.app ?? state.apps[a.platform], apps[a.platform]];
+        if (!had || !comes) continue;
+        if (had.id === comes.id) delete a.app; else a.app = had;
+      }
       for (const { platform, name, remote, creds, expires } of accounts) {
         const facts = { platform, name, remote, creds, expires: expires ?? null };
         const old = state.accounts.find((x) => same(x, facts));
-        if (old) { Object.assign(old, facts); delete old.trouble; renewed++; } else { state.accounts.push({ id: idOf(facts), ...facts }); fresh++; }
+        if (old) { Object.assign(old, facts); delete old.trouble; if (apps[platform]) delete old.app; renewed++; } else { state.accounts.push({ id: idOf(facts), ...facts }); fresh++; }
       }
       Object.assign(state.apps, apps);
       return { fresh, renewed };

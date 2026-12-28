@@ -59,7 +59,7 @@ function list() {
   redraw('#ideas', [ideas.map((i) => [i.id, i.title, i.style, sizeOf(i, 'sn'), i.state, i.by]), order, known, chosen, away, talk.busy, films?.length], () => [
     el('button', { type: 'button', id: 'outputs', class: chosen === 'films' ? 'on' : '', onclick: () => choose('films') }, 'Çıktılar', films ? el('small', {}, String(films.length)) : null),
     el('div', { class: 'known' },
-      el('p', {}, !known.files ? 'Bu klasörde daha video yok. Önce “Çizelge” ekranından dosyalarını ekle.' : known.fresh.length ? `${known.files} çekimin ${known.noted} tanesini tanıyorum.` : `${known.files} çekimin hepsini tanıyorum.`),
+      el('p', {}, !known.files ? 'Bu klasörde daha video yok. Önce “Çizelge” ekranından dosyalarını ekle.' : `${known.files} çekim burada. ${!known.fresh.length ? 'Yapay zekâ hepsini izledi.' : known.noted ? `Yapay zekâ ${known.noted} tanesini izledi, kalanını fikir ararken izleyecek.` : 'Yapay zekâ daha hiçbirini izlemedi; fikir ararken izleyecek.'}`),
       button(known.fresh.length ? 'Çekimleri tanı, fikir üret' : 'Yeni fikir üret', () => withWay(() => does('think')), { id: 'think', class: ideas.length ? '' : 'main', disabled: !known.files || talk.busy }),
       button('Post fikri üret', () => withWay(() => does('think', { kind: 'post' })), { id: 'thinkpost', disabled: talk.busy, title: 'Tek görsel ya da kaydırmalı post: görselleri kendisi çizer. Çekim gerekmez' })),
     ...GROUPS.flatMap(([name, is], k) => {

@@ -95,7 +95,7 @@ export async function openCalendar({ home, vault, facts, studioOf, tell, notify 
   async function refused(s, e) {
     if (e.kind !== 'login') return failed(s, inTurkish(e));
     await vault.change(s.account, { trouble: 'login' });
-    return failed(s, `${PLACES[s.platform].name} anahtarı artık geçmiyor. Panelde bu hesabı yeniden bağla, sonra burada “Hesapları panelden al” düğmesine bas.`);
+    return failed(s, `${PLACES[s.platform].name} anahtarı artık geçmiyor. Takvim’deki hesap listesinden yeniden bağla.`);
   }
   const later = (s, why) => { s.tries = (s.tries ?? 0) + 1; Object.assign(s, { state: 'waiting', sure: false, remote: null, why, next: now() + pause(s.tries) }); };
 

@@ -207,7 +207,7 @@ describe('never twice', () => {
     const [p] = shown().posts;
     assert.deepEqual([states(p), net.posts.length], [['failed', 'failed'], 0]);
     assert.match(p.sends[0].why, /Instagram kabul etmedi.*too strange/);
-    assert.match(p.sends[1].why, /panelden al/);
+    assert.match(p.sends[1].why, /yeniden bağla/);
     assert.equal(vault.list().find((a) => a.id === FB).trouble, 'login');
     // Once more, by the user; what is out already stays out.
     await again(c, p);

@@ -92,8 +92,9 @@ export async function recycle(files) {
   return said;
 }
 export const play = (file) => start(join(root, 'explorer.exe'), `"${file}"`);
-// In the browser of the user, where they are signed in.
-export const openPage = (url) => start(join(root, 'explorer.exe'), `"${url}"`);
+// In the browser of the user, where they are signed in. Not by explorer.exe: that cuts an address off after 260 letters, and the ones to
+// sign in at are longer.
+export const openPage = (url) => start(system('rundll32.exe'), `url.dll,FileProtocolHandler ${new URL(url).href}`);
 export const reveal = (file) => start(join(root, 'explorer.exe'), `/select,"${file}"`);
 
 // Signing in takes place between the user and Claude Code, in a window of its own that stays open

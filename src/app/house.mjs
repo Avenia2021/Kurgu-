@@ -23,6 +23,7 @@ import { startServer } from './server.mjs';
 import { openStudio } from './studio.mjs';
 import { inTurkish } from './turkish.mjs';
 import { openSounds } from './sounds.mjs';
+import { openSignIn } from './signin.mjs';
 import { openVault } from './vault.mjs';
 
 const PAGE = fileURLToPath(new URL('../../app/', import.meta.url));
@@ -84,8 +85,8 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   const here = () => desk ?? fail('no project is open');
 
   // The calendar comes a little later than the window: Windows takes a while to unlock the accounts.
-  let [calendar, itself] = [null, null];
-  const calendarParts = (parts = calendar.parts) => ({ ...parts, itself });
+  let [calendar, itself, signIn] = [null, null, null];
+  const calendarParts = (parts = calendar.parts) => ({ ...parts, itself, ...signIn.parts });
 
   // Which of the folders are gone. A drive that sleeps answers late, so nobody waits for this.
   const gone = new Set();
@@ -203,6 +204,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
   const notify = (text) => { if (!sends.length) Promise.resolve(windows.notify?.(text)).catch((e) => console.error(e)); };
   async function openIt() {
     const vault = await openVault({ home, seal: windows.seal, unseal: windows.unseal });
+    signIn = openSignIn({ vault, openPage: windows.openPage, changed: () => calendar?.refresh() });
     calendar = await openCalendar({
       home, vault, studioOf, facts: filmFacts, every, tell: (parts) => tell('calendar', calendarParts(parts)),
       notify,
@@ -222,6 +224,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
         calendar.refresh();
         return said;
       },
+      site: signIn.site, connect: signIn.connect, pasted: signIn.pasted, withKey: signIn.withKey, unconnect: async () => signIn.unconnect(),
       async forget({ id }) { await vault.forget(String(id)); calendar.refresh(); },
       async words({ root, name, idea, accounts, wish }) {
         const platforms = [...new Set(vault.list().filter((a) => accounts?.includes(a.id)).map((a) => a.platform))];
@@ -374,6 +377,6 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
     get waiting() { return up ? !!calendar?.waiting : true; },
     get windows() { return sends.length; },
     // The calendar begins nothing more from here on; what it is in the middle of comes to its end.
-    async close() { closing = true; clearTimeout(again); await opening; await trying; await Promise.all([calendar?.close(), desk?.close(), studio?.close()]); await sounds.close(); await server.close(); },
+    async close() { closing = true; signIn?.close(); clearTimeout(again); await opening; await trying; await Promise.all([calendar?.close(), desk?.close(), studio?.close()]); await sounds.close(); await server.close(); },
   };
 }

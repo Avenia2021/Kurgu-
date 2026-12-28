@@ -18,13 +18,23 @@ export async function openPlaces({ now = Date.now } = {}) {
   const out = (it, more = {}) => { const p = { place: it.place, id: it.id, size: it.got, at: now(), ...more }; posts.push(p); it.posted = p; return p; };
   let version = '202611';
   let slow = 0; // so many times it says that it is not done yet
+  let pages = [{ id: '55', name: 'Örnek Sayfa', access_token: 'sayfa-55-anahtari', instagram_business_account: { id: '66', username: 'ornek' } }, { id: '56', name: 'Öteki Sayfa', access_token: 'sayfa-56-anahtari' }];
   let shy = false; // YouTube keeps every film for itself
 
   const refuse = (status, body) => ({ status, body });
   const meta = (code, message, status = 400) => refuse(status, { error: { message, type: 'OAuthException', code } });
   const tokenOf = (h) => /^(?:Bearer|OAuth) (.+)$/.exec(h.authorization ?? '')?.[1];
 
+  // Signing in: a code is good once, for the address it was asked with and for the program it was given to.
+  const used = new Set();
+  const codeOf = (f, secret) => (!f.code?.startsWith('kod-') || used.has(f.code) || !f.redirect_uri || secret !== 'uygulama-sirri' ? null : used.add(f.code));
   function facebook({ host, path, method, headers, form, body, query, token }) {
+    if (path.replace(GRAPH, '') === '/oauth/access_token') {
+      const q = Object.fromEntries(query);
+      if (q.client_secret !== 'uygulama-sirri') return meta(1, `Error validating client secret ${q.client_secret}`);
+      if (q.grant_type === 'fb_exchange_token') return /^(kisa|hazir)-/.test(q.fb_exchange_token) ? refuse(200, { access_token: `uzun-${++n}`, token_type: 'bearer', expires_in: 5183944 }) : meta(190, 'Invalid OAuth access token');
+      return codeOf(q, q.client_secret) ? refuse(200, { access_token: `kisa-${++n}`, token_type: 'bearer' }) : meta(100, 'This authorization code has been used.');
+    }
     if (!token || dead.has(token)) return meta(190, `Error validating access token: Session has expired. Malformed access token ${token}`, 400);
     if (host === 'rupload.facebook.com') {
       const it = things.get(path.split('/').at(-1));
@@ -32,6 +42,7 @@ export async function openPlaces({ now = Date.now } = {}) {
       it.got = body.length;
       return refuse(200, { success: true });
     }
+    if (path.replace(GRAPH, '') === '/me/accounts') return token.startsWith('uzun-') ? refuse(200, { data: pages }) : meta(190, 'not a long one');
     const [, id, what] = /^\/([^/?]+)(?:\/(\w+))?/.exec(path.replace(GRAPH, '')) ?? [];
     if (method === 'POST' && what === 'media') { const it = made('ig', { place: 'instagram', caption: form.caption, type: form.media_type, polls: slow }); return refuse(200, { id: it.id, uri: `https://rupload.facebook.com/ig-api-upload/v27.0/${it.id}` }); }
     if (method === 'POST' && what === 'media_publish') { const it = things.get(form.creation_id); if (!it?.got) return meta(9007, 'The media is not ready to be published'); out(it, { text: it.caption, account: id }); return refuse(200, { id: `post-${it.id}` }); }
@@ -70,6 +81,7 @@ export async function openPlaces({ now = Date.now } = {}) {
   }
 
   function google({ host, path, method, headers, json, body, query, token, form }) {
+    if (form.grant_type === 'authorization_code') return codeOf(form, form.client_secret) ? refuse(200, { access_token: `yt-${++n}`, refresh_token: `ytr-${n}`, expires_in: 3599 }) : refuse(400, { error: 'invalid_grant', error_description: 'Bad Request' });
     if (host === 'oauth2.googleapis.com') return dead.has(form.refresh_token) ? refuse(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }) : refuse(200, { access_token: `fresh-${++n}`, expires_in: 3599 });
     if (path.startsWith('/upload/')) {
       const session = query.get('upload_id');
@@ -92,11 +104,13 @@ export async function openPlaces({ now = Date.now } = {}) {
     return refuse(200, { items: [{ id: 'kanal', snippet: { title: 'Örnek Kanal' } }] });
   }
 
-  function linkedin({ path, method, headers, json, body, query, token }) {
+  function linkedin({ path, method, headers, json, body, query, token, form }) {
     if (path.startsWith('/dms-uploads/')) { const it = things.get(path.split('/')[2]); it.got += body.length; it.tags.push(`tag-${it.tags.length}`); return { ...refuse(200, ''), headers: { etag: `"${it.tags.at(-1)}"` } }; }
+    if (path === '/oauth/v2/accessToken') return codeOf(form, form.client_secret) ? refuse(200, { access_token: `li-${++n}`, expires_in: 5184000 }) : refuse(400, { error: 'invalid_request', error_description: 'Unable to retrieve access token: appid/redirect uri/code verifier does not match authorization code.' });
     if (!token || dead.has(token)) return refuse(401, { status: 401, serviceErrorCode: 65601, code: 'REVOKED_ACCESS_TOKEN', message: 'The token used in the request has been revoked by the user' });
     if (path === '/v2/userinfo') return refuse(200, { sub: 'kisi', name: 'Örnek Kişi' });
     if (headers['linkedin-version'] !== version) return refuse(426, { status: 426, code: 'NONEXISTENT_VERSION', message: `Requested version ${headers['linkedin-version']} is not active` });
+    if (path.startsWith('/rest/organizations/')) return refuse(200, { localizedName: 'Örnek Şirket' });
     if (path === '/rest/videos' && query.get('action') === 'initializeUpload') {
       const { fileSizeBytes: size } = json.initializeUploadRequest;
       const it = made('li', { place: 'linkedin', most: size, tags: [], polls: slow });
@@ -110,6 +124,7 @@ export async function openPlaces({ now = Date.now } = {}) {
   }
 
   function tiktok({ path, headers, json, body, token, form }) {
+    if (form.grant_type === 'authorization_code') return codeOf(form, form.client_secret) ? refuse(200, { access_token: `tt-${++n}`, refresh_token: `ttr-${n}`, open_id: 'acik', expires_in: 86400 }) : refuse(400, { error: 'invalid_grant', error_description: 'Authorization code is expired.' });
     if (path === '/v2/oauth/token/') return dead.has(form.refresh_token) ? refuse(400, { error: 'invalid_grant', error_description: 'Refresh token is invalid or expired.' }) : refuse(200, { access_token: `fresh-${++n}`, refresh_token: `again-${n}`, expires_in: 86400 });
     if (path.startsWith('/upload/')) {
       const it = things.get(path.split('/')[2]);
@@ -173,7 +188,7 @@ export async function openPlaces({ now = Date.now } = {}) {
     url: `http://127.0.0.1:${server.address().port}`, asked, posts, things,
     next: (match, answer, when) => { wanted.push({ match, answer, when }); },
     end: (token) => { dead.add(token); },
-    set version(v) { version = v; }, set slow(v) { slow = v; }, set shy(v) { shy = v; },
+    set version(v) { version = v; }, set slow(v) { slow = v; }, set shy(v) { shy = v; }, set pages(v) { pages = v; },
     names: () => asked.map((a) => a.name),
     clear() { asked.length = 0; posts.length = 0; wanted.length = 0; },
     close: () => new Promise((done) => { server.closeAllConnections(); server.close(done); }),

@@ -76,3 +76,24 @@
 #rulesheet #ahead { width: 80px; }
 #rulesheet p { font-size: 14px; }
 @media (max-width: 760px) { #share .body { grid-template-columns: 1fr; } #share .seen { position: static; } #share video { max-height: 34vh; } #days { padding: 16px; } #days .how { max-width: 18ch; } }
+#signin { margin: auto; width: min(600px, 95vw); max-height: 94vh; overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #3a4148; border-radius: 12px; padding: 20px 22px; }
+#signin::backdrop { background: #000a; }
+#signin header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0; border: 0; margin-bottom: 14px; }
+#signin h1 { font-size: 20px; font-weight: 600; }
+#signin :is(#signinbody, form, .fields, details[open]) { display: grid; gap: 14px; }
+#signin [hidden] { display: none; }
+#signin p, #signin li { font-size: 14px; }
+#signin .soft { color: var(--soft); }
+#signin ol { margin: 10px 0 12px; padding-left: 20px; display: grid; gap: 7px; }
+#signin code { overflow-wrap: anywhere; color: var(--accent); user-select: all; }
+#signin summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+#signin label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+#signin input { width: 100%; font-weight: 400; font-size: 15px; background: var(--bg); border: 1px solid #4a5159; border-radius: 8px; padding: 7px 10px; }
+#signin input::placeholder { color: #8b939b; }
+#signin .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#signin .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#signin .doors button { padding: 14px; }
+#signin #gokey { justify-self: start; }
+#signin .status { margin-top: 14px; overflow-wrap: anywhere; }
+#signin .status:empty { display: none; }
+#signin .status.bad { color: var(--bad); }

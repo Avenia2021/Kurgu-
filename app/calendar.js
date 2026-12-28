@@ -4,6 +4,7 @@ import { $, address, button, el, redraw, toast, twice } from './tools.js';
 import { on, state } from './store.js';
 import { withWay } from './studio.js';
 import { accountsNow, calendar, isHere, needsYou, phaseOf, PLACE, showPost, TAKE, takeAccounts } from './share.js';
+import { CONNECT, connectAccount } from './signin.js';
 import { onTurn, turn, viewNow } from './view.js';
 
 const DAY = 86_400_000;
@@ -50,7 +51,7 @@ function days() {
     el('header', {}, el('h1', {}, 'Takvim'), button('Film paylaş', () => { turn('studio'); $('#outputs')?.click(); }, { id: 'sharefilm', class: 'main', title: 'Çıktılardan bir film seç' })),
     yours.length ? [el('h2', {}, 'Seni bekleyenler'), el('ul', { id: 'yours' }, yours.map((p) => row(p, true)))] : null,
     [...byDay.values()].map((list) => [el('h3', {}, dayName(list[0].at)), el('ul', {}, list.map((x) => (x.p ? row(x.p) : ghost(x))))]),
-    !yours.length && !coming.length ? el('p', { class: 'empty' }, state.calendar.accounts.length ? 'Takvimde bir şey yok. Bir filmi paylaşmak için “Film paylaş”a bas ya da sağdan bir kural koy: Kurgu, o günler için filmi kendisi yapsın.' : 'Önce sağdaki düğmeyle hesaplarını al. Sonra filmlerini buradan paylaşır, istersen kurala bağlarsın.') : null,
+    !yours.length && !coming.length ? el('p', { class: 'empty' }, state.calendar.accounts.length ? 'Takvimde bir şey yok. Bir filmi paylaşmak için “Film paylaş”a bas ya da sağdan bir kural koy: Kurgu, o günler için filmi kendisi yapsın.' : 'Önce sağdaki düğmeyle hesaplarını bağla. Sonra filmlerini buradan paylaşır, istersen kurala bağlarsın.') : null,
     past.length ? [el('h2', {}, button(`Geçmiş (${past.length})`, () => { older = !older; draw(); }, { class: 'plain', 'aria-expanded': String(older) })), older && el('ul', { id: 'past' }, past.slice(0, 60).map((p) => row(p, true)))] : null,
   ];
 }
@@ -66,18 +67,20 @@ function side() {
     el('section', { id: 'rules' }, el('h2', {}, 'Kurallar'),
       rules.length ? el('ul', {}, rules.map((r) => el('li', { class: r.on ? '' : 'off', 'data-rule': r.id },
         el('b', {}, r.says), el('p', {}, r.like), el('small', {}, `${names(r.accounts)}. ${r.self ? 'Kendiliğinden paylaşır' : 'Her filmde onayını sorar'}.`),
-        r.missing ? el('p', { class: 'bad' }, `${r.missing === 1 ? 'Bir hesabı' : `${r.missing} hesabı`} artık burada değil. Hesapları panelden yeniden al ya da kuralı değiştir.`) : null,
+        r.missing ? el('p', { class: 'bad' }, `${r.missing === 1 ? 'Bir hesabı' : `${r.missing} hesabı`} artık burada değil. Hesabı yeniden bağla ya da kuralı değiştir.`) : null,
         el('small', {}, r.on ? (r.next ? `Sıradaki: ${date(r.next)}` : '') : 'Kapalı'),
         el('div', { class: 'row' }, button('Değiştir', () => ruleSheet(r)), button(r.on ? 'Kapat' : 'Aç', () => run('rule', { id: r.id, on: !r.on })), twice('Sil', 'Silinsin mi?', () => run('dropRule', { id: r.id })))))) : el('p', { class: 'soft' }, 'Mesela: her salı 19:00’da bir ürün filmi. Kurgu filmi birkaç gün önceden yapar, aynı fikri tekrarlamaz.'),
-      button('Kural koy', () => ruleSheet(null), { id: 'newrule', disabled: !accounts.length, title: accounts.length ? null : 'Önce hesaplarını al' })),
+      button('Kural koy', () => ruleSheet(null), { id: 'newrule', disabled: !accounts.length, title: accounts.length ? null : 'Önce bir hesap bağla' })),
     el('section', { id: 'accounts' }, el('h2', {}, 'Hesaplar'),
-      lost && el('p', { class: 'bad' }, 'Kayıtlı hesaplar bu Windows kullanıcısında açılamıyor. Panelden yeniden al.'),
+      lost && el('p', { class: 'bad' }, 'Kayıtlı hesaplar bu Windows kullanıcısında açılamıyor. Yeniden bağla.'),
       accounts.length ? el('ul', {}, accountsNow().map((a) => el('li', {}, el('div', {}, el('b', {}, PLACE[a.platform]), ` ${a.name}`),
-        a.trouble ? el('p', { class: 'bad' }, 'Girişi geçersiz olmuş. Panelde yeniden bağla, sonra hesapları yeniden al.')
-          : a.ends && a.ends < Date.now() + 7 * DAY ? el('p', { class: 'bad' }, a.ends < Date.now() ? 'Girişinin süresi dolmuş. Panelde yeniden bağla, sonra hesapları yeniden al.' : `Girişi ${date(a.ends)} günü bitiyor. Panelde yeniden bağla, sonra hesapları yeniden al.`) : null,
+        a.trouble ? el('p', { class: 'bad' }, 'Girişi geçersiz olmuş.')
+          : a.ends && a.ends < Date.now() + 7 * DAY ? el('p', { class: 'bad' }, a.ends < Date.now() ? 'Girişinin süresi dolmuş.' : `Girişi ${date(a.ends)} günü bitiyor.`) : null,
+        (a.trouble || (a.ends && a.ends < Date.now() + 7 * DAY)) && button('Yeniden bağla', () => connectAccount(a.platform), { 'data-again': a.id }),
         twice('Çıkar', 'Çıkarılsın mı?', () => run('forget', { id: a.id }), { class: 'plain' })))) : null,
-      el('p', { class: 'soft' }, 'Sosyal medya panelinde bağlı hesapları buraya alır. Panele dokunmaz; hesaplara giriş orada yapılır. Anahtarlar bu bilgisayarda kilitli durur.'),
-      button(accounts.length ? 'Panelden yeniden al' : TAKE, takeAccounts, { id: 'take', class: accounts.length ? '' : 'main' })),
+      el('p', { class: 'soft' }, 'Giriş, kendi tarayıcında platformun sayfasında yapılır. Anahtarlar bu bilgisayarda kilitli durur.'),
+      el('div', { class: 'row' }, button(CONNECT, () => connectAccount(), { id: 'connect', class: accounts.length ? '' : 'main' }),
+        button(TAKE, takeAccounts, { id: 'take', class: 'plain', title: 'Sosyal medya panelini kullanıyorsan oradaki hesapları buraya kopyalar' }))),
     waits || itself ? el('section', { id: 'quiet' }, el('h2', {}, 'Kurgu kapalıyken'),
       el('label', {}, el('input', { type: 'checkbox', checked: itself === true, onchange: async ({ target: b }) => { if (!await run('quiet', { on: b.checked })) b.checked = !b.checked; } }), 'Bilgisayar açılınca arkada çalışsın'),
       el('p', { class: 'soft' }, itself ? 'Windows açılınca Kurgu pencere açmadan başlar, saati gelenleri paylaşır, kuralların filmlerini yapar. Bilgisayar kapalıysa bir şey paylaşılmaz.' : 'Şu an pencereyi kapatsan da Kurgu bekleyenler bitene kadar arkada çalışır. Ama bilgisayarı yeniden başlatırsan, sen Kurgu’yu açana kadar bir şey paylaşılmaz.')) : null,
