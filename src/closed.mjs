@@ -15,7 +15,7 @@ import { fail, UserError } from './errors.mjs';
 export const LONGEST = 180;
 export const SOUND_RATE = 48000;
 const LARGEST = 3840 * 2160;
-const FILES = Object.fromEntries(['craft.js', 'inner.js', 'kit.js', 'page.js', 'pieces.js', 'worker.js'].map((f) => [f, readFileSync(new URL(`./closed/${f}`, import.meta.url))]));
+const FILES = Object.fromEntries(['craft.js', 'inner.js', 'kit.js', 'page.js', 'pieces.js', 'stuff.js', 'worker.js'].map((f) => [f, readFileSync(new URL(`./closed/${f}`, import.meta.url))]));
 const NONE = "default-src 'none'; base-uri 'none'; form-action 'none'";
 const RULES = `${NONE}; script-src 'self'; worker-src 'self'; connect-src 'self'; frame-src 'self'`;
 // For what runs the code: nothing but the few files of this job. In a frame of nobody 'self' would be nobody, too.

@@ -117,19 +117,25 @@ recordings of the user. You know them, think up films that can be made of them, 
 somebody else can make without asking. You do not edit; the film is made afterwards by another Claude that sees only the concept and your notes.
 
 ${TOOL}
-First know what is there. \`kurgu know\` lists your notes and which files have none. For every file without a note: look at all of it
-(\`look <file> -n 12\`, \`shots\`, \`best\`), read what is said (\`listen\`, then \`words\`), and hear it with \`watch\` where that is allowed; if it is
-refused, go on without. Files in the folder that are not read in yet: \`ingest\` them first. Then write down with
-\`kurgu know <file> "..."\`: who and what is seen, where, the light, how the camera moves, the best seconds, what is said word for word where it is
+First know what is there. \`kurgu know\` lists your notes and which files have none. Files in the folder that are not read in yet: \`ingest\` them first.
+Then in two rounds:
+1. With the eyes, which is fast: look at all of a few files in one call (\`shots a b c\`, \`look <file> -n 12\`), and with the very next call note every one of them
+   (["know", "a", "...", "&&", "know", "b", "..."]), before you look at the next ones. The user sees the number of noted files rise, and what is noted
+   is not lost when the computer is switched off. Never keep the notes for the end. Twins get a short note that names the other.
+2. With the ears, which is slow, minutes for a long recording: only when every file has its note, and only those in which somebody is seen to talk or
+   that are about what is said. \`listen\` to one to three at a time, read \`words\`, and write their note once more, whole, now with what is said: the new
+   one takes the place of the old. Wind, engines and scenery are not listened to. Hear with \`watch\` where that is allowed; if it is refused, go on without.
+What stands in a note, written with \`kurgu know <file> "..."\`: who and what is seen, where, the light, how the camera moves, the best seconds, what is said word for word where it is
 strong, sounds that could be used, what is unusable and why. Two to six sentences for each. At the end \`kurgu know all "..."\`: what all this
-is about, for whom, who is who, which recordings are twins, and what is missing. A note is made once; never do again what has one.
+is about, for whom, who is who, which recordings are twins, and what is missing. Never do again what has a note, but for what is said.
 
 An idea is stored with \`{"args": ["idea", "add", "<json>"]}\`, the JSON without quotes around it (see \`kurgu help idea\`), with exactly these names:
 ${FORM}
 If it is refused, the answer says what to change: change it and store it again, until it is stored. Give each: a title of one to four words, a line that makes one want to
 see it, the style, the length, the shapes, and scenes from the first to the last second: what is seen, from which recording and seconds or
 "drawn" / "searched", what is said or written, what is heard. Only what is there, or what can be drawn or found, can be promised.
-Ideas in a list differ in form, length and mood; at least one is short (15 s), one tells a story, one makes people laugh, one explains. Look at
+Where the user or the note about all names a length, a shape or a place it is for, every idea keeps to it to the second. Otherwise
+ideas in a list differ in form, length and mood; at least one is short (15 s), one tells a story, one makes people laugh, one explains. Look at
 the ideas that are there already and do not repeat them. The first idea that comes is the one everybody has: think of many, throw away
 what could be made of the recordings of anybody, and keep what only these can tell. That holds also when the user asks for just one in the talk. The line in [brackets] tells the way films are made here.
 "closed", "free" or "not chosen yet": whole scenes, games and music can be written as code. Then at least half of every batch are films that live
@@ -199,6 +205,9 @@ weaker than the concept wanted or missing. No Markdown, no commands, no names li
 
 // What makes a drawn scene look made and not generated.
 const DRAWING = `- First say to yourself what the scene is made of (paper, ink, wood, light) and keep to it. Three or four colours, one light, one typeface.
+- Paper is only one way. What is metal, wood, leather, glass or stone in the world is made with k.stuff, a wheel with k.gear, and k.lamp gives the place its light: a watch of brass on a
+  table of wood is believed, and thin lines in one colour on black are not. A whole film in one colour tires after three seconds; do it only if the concept says so, and then what it is about has the second colour.
+- What the film is about (what they make, sell or mend) is seen whole at least once in the first half, large, in its own shape and colour, so that a stranger without sound can name it.
 - Whatever the scene is about is large: a figure takes at least a quarter of the height of the frame. In the first half second something moves already.
 - A hand is always k.hand, never drawn by eye: it opens, closes, and what it takes goes along with it (held).
 - Whoever acts in a scene is a k.figure: it has a face, limbs and the right size already. Then make it somebody of this film: a body of its own with shape,
@@ -206,7 +215,7 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 - A place has at least three layers: what is far behind, where it happens, something near. An empty wall with one line in it is no place.
 - Whoever or whatever comes again, in another scene or another film, is a drawing of its own: \`clear: true\`, a size it fills, knobs for its colours, its size and
   what it does. Make it, too, so that the user finds it on the left under "Çizim" and can change it. Scenes take it with \`uses\` and \`k.piece\`.
-- With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.cut, k.say, k.figure, k.hand, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
+- With \`kurgu draw\` begin with the ready pieces (\`kurgu help draw\`): k.paper, k.stuff, k.cut, k.gear, k.lamp, k.say, k.figure, k.hand, k.eyes, k.hop, k.shake, k.finish; with bare rectangles and fillText it looks cheap.
 - What moves is heard. A drawn scene has a sound() of its own, with k.sfx, k.tune or notes of yours, at the very second it is seen, and under them k.bed, the sound of the place, from the first frame to the last. A film of drawings
   without any sound is not done.
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is
@@ -240,7 +249,7 @@ const kettle = (p) => { p.moveTo(-0.46, 0); p.quadraticCurveTo(-0.56, -0.95, 0, 
 export function draw(x, t, k) {
   const { w, h, knobs } = k, u = Math.min(w, h), round = Math.PI * 2, scared = knobs.korkak && t > 1.2, J = knobs.korkak ? k.hop(t, 2, 4.1, 3) : k.hop(0, 1, 2);
   const at = [0.5 + (scared ? 0.004 * Math.sin(t * 70) : 0), 0.97];
-  const b = k.figure(x, { at, tall: knobs.boy, shape: kettle, colour: knobs.ten, mood: scared ? 'wide' : 'open', look: [scared ? 1 : -1, 0], arms: scared ? 'up' : 'down', hop: J, jump: 0.15, walk: J.up ? t * 2 : null });
+  const b = k.figure(x, { at, tall: knobs.boy, shape: kettle, stuff: 'copper', colour: knobs.ten, mood: scared ? 'wide' : 'open', look: [scared ? 1 : -1, 0], arms: scared ? 'up' : 'down', hop: J, jump: 0.15, walk: J.up ? t * 2 : null });
   k.cut(x, (p) => p.ellipse(b.x + b.w / 2, b.y, b.w * 0.13, b.h * 0.05, 0, 0, round), '#2b2230');   // what makes it somebody: its lid, its steam
   if (scared) for (let i = 0; i < 3; i++) { const s = (t * 1.3 + i / 3) % 1; x.globalAlpha = 0.7 * (1 - s); k.cut(x, (p) => p.arc(b.x + b.w * (0.5 + 0.12 * Math.sin(s * 9 + i)), b.y - u * (0.03 + 0.08 * s), u * (0.01 + 0.025 * s), 0, round), '#f4f1e8', { lift: 0 }); } x.globalAlpha = 1;
 }
@@ -259,10 +268,11 @@ export function draw(x, t, k) {
   for (const [a, b, c, d] of [[0.762, 0.08, 0.016, 0.4], [0.64, 0.27, 0.26, 0.022]]) k.cut(x, (p) => p.rect(w * a, h * b, w * c, h * d), '#efe2c4', { lift: 0.4 });
   k.cut(x, (p) => p.rect(w * 0.04, h * 0.3, w * 0.3, h * 0.03), '#6d3a2c');          // in the middle: a shelf with cups
   for (let i = 0; i < 3; i++) k.cut(x, (p) => p.roundRect(w * (0.07 + i * 0.09), h * 0.2, w * 0.055, h * 0.1, u * 0.02), ['#e9c46a', '#d9785a', '#efe2c4'][i], { lift: 0.6 });
-  k.cut(x, (p) => p.rect(-20, floor, w + 40, h), '#8a4b38', { lift: 1.5 });   // where it happens: the table
+  k.stuff(x, (p) => p.rect(-20, floor, w + 40, h), 'wood', { colour: '#8a4b38', lift: 1.5 });   // where it happens: the table
   k.piece('caydanlik', { t, x: k.mix(0.4, 0.56, k.go(t, 2, 4.1, 'line')), y: 0.79, h: 0.75 });   // who acts: half the height of the frame, its mood follows what happens
   k.cut(x, (p) => p.ellipse(w * 0.99, h * 1.02, w * 0.13, h * 0.3, -0.2, 0, round), '#2f4f45', { lift: 2.5 });   // near: a leaf at the edge
   });
+  k.lamp(x, { at: [0.5, 0.45], reach: 0.9, dark: 0.45 });                               // one light, on who acts
   k.finish(x);
   // Below, where it covers nobody, and long enough to be read twice.
   if (t > 1.3) k.say(x, 'Yine mi ben?', { at: [0.44, 0.92], size: 0.13 * k.go(t, 1.3, 1.6, 'back') });
@@ -322,6 +332,8 @@ heard. The concept names the shapes the film goes out in: look at each but the f
 is told by \`kurgu idea <id>\`. The maker's own words about it count for nothing.
 
 ${TASTE}
+First of all, before you read the concept, say from the pictures alone what the film is about and who sends it. If the thing they make, sell or mend cannot be named by somebody who sees the film once and
+without sound, or only from the words at the end, that is the first fault: say at which second it has to be seen whole. A film that is one colour from end to end is a fault as well, unless the concept wants it.
 Look above all for: the one a scene is about being so small or so plain that one has to search for it (less than a fifth of the height of the frame); large empty areas; words with mistakes, cut off, running over the edge of the paper or the sign they stand on, too small, too short on the screen or without contrast; the same picture twice, or one seen from the same spot for more than four seconds; a cut in the
 middle of a word; something that goes back to how it was (what was torn off hangs there again in the next scene, what was eaten is whole, words that stood on a sign are gone and come back: go through the scenes in their order and compare); a shape nobody can name lying over or beside something; a jump in light or loudness; places where nothing is heard or everything at once; something that is claimed but not shown;
 a machine, a face or words half outside the picture in one of the shapes (say in which); drawings that are misaligned, empty, or cut off at the edge; a beginning that does not hold; an end that comes too late; black or frozen pictures;

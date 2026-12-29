@@ -718,11 +718,19 @@ carried from one to the next. There is no page, so no document: another canvas i
   Ready pieces that make a scene look made by hand; begin with them instead of bare boxes. Sizes are parts of the smaller side of the frame:
   k.paper(x, '#22365c')  the whole ground as lit paper, first of all. k.finish(x): darker edges and living grain, before the words
   k.cut(x, (p) => p.ellipse(...), '#e0752e', { lift: 1 })   a shape cut out of paper, with a skin, an edge and a shadow; lift: how far it stands off
+  k.stuff(x, (p) => p.arc(...), 'brass', { round: true })   a shape made of brass gold copper steel iron wood leather stone cloth enamel plastic rubber glass,
+                         lit, with an edge and a shadow. round: turned on a lathe (a dial, a wheel); turn: 0 to 1, the gleam moves along; colour: another one;
+                         lift: 0 lies flat; size: how coarse the skin is. Glass goes over what is behind it. A table: a p.rect of wood over the whole frame
+  k.gear(cx, cy, r, { teeth: 24, spokes: 5, turn: t * 0.1 })   a wheel with teeth, as a shape for k.stuff and k.cut. Two that meet: teeth in
+                         the ratio of their r (24 at 200, 12 at 100), centres r1 + 0.9 * r2 apart, and the turns against each other in the same ratio
+  k.lamp(x, { at: [0.5, 0.4], reach: 0.7, colour: '#ffd9a0', dark: 0.6 })   the light of the place: after the things, before the words
   k.say(x, 'KAZANDIN!', { at: [0.5, 0.4], size: 0.2, colour: '#ffd84d' })   words that can be read on every ground and never leave the frame
+                         edge: false: a soft shadow and no outline; font: 'Georgia', weight: 400 for quiet films
                          on a sign, a paper, a bag: { box: [x, y, w, h], size: 0.2 } in dots, as the canvas stands; they are broken and made smaller until they fit
   k.figure(x, { at: [0.3, 0.8], tall: 0.45, shape: 'loaf', colour: '#e8a04c', mood: 'wide', look: [1, 0], arms: 'up', walk: t * 2, hop: k.hop(t, 3, 8, 5), turn: 1 })
                          somebody with a face, arms, legs and a shadow; at: the feet; walk: steps, or left out; turn: -1 looks the other way.
                          shape: loaf round box drop tall, or your own (p) => ... in a box from -0.5 to 0.5 and -1 to 0 with the ground at 0
+                         stuff: 'copper': what its body is made of, instead of paper
                          mood: open wide happy angry sad shut; arms: down up out. Gives { x, y, w, h }, for what you put on it
   k.hand(x, { at: [0.5, 0.4], from: [0.8, 1.2], size: 0.35, pose: 'pinch', close: k.go(t, 1, 1.4), skin: '#d99a72', sleeve: '#33415c', flip: false, held: (x, L) => { ... } })
                          a hand with its arm. at: where it touches or holds; from: where the arm comes from, outside the picture; size: its length

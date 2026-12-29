@@ -59,7 +59,7 @@ function list() {
   redraw('#ideas', [ideas.map((i) => [i.id, i.title, i.style, sizeOf(i, 'sn'), i.state, i.by]), order, known, chosen, away, talk.busy, films?.length], () => [
     el('button', { type: 'button', id: 'outputs', class: chosen === 'films' ? 'on' : '', onclick: () => choose('films') }, 'Çıktılar', films ? el('small', {}, String(films.length)) : null),
     el('div', { class: 'known' },
-      el('p', {}, !known.files ? 'Bu klasörde daha video yok. Önce “Çizelge” ekranından dosyalarını ekle.' : `${known.files} çekim burada. ${!known.fresh.length ? 'Yapay zekâ hepsini izledi.' : known.noted ? `Yapay zekâ ${known.noted} tanesini izledi, kalanını fikir ararken izleyecek.` : 'Yapay zekâ daha hiçbirini izlemedi; fikir ararken izleyecek.'}`),
+      el('p', {}, !known.files ? 'Bu klasörde daha video yok. Önce “Çizelge” ekranından dosyalarını ekle.' : `${known.files} çekim burada. ${!known.fresh.length ? 'Yapay zekâ hepsini izledi.' : known.noted ? `Yapay zekâ ${known.noted} tanesini izledi, ${talk.busy ? 'kalanını izliyor.' : 'kalanını fikir ararken izleyecek.'}` : 'Yapay zekâ daha hiçbirini izlemedi; fikir ararken izleyecek.'}`),
       button(known.fresh.length ? 'Çekimleri tanı, fikir üret' : 'Yeni fikir üret', () => withWay(() => does('think')), { id: 'think', class: ideas.length ? '' : 'main', disabled: !known.files || talk.busy }),
       button('Post fikri üret', () => withWay(() => does('think', { kind: 'post' })), { id: 'thinkpost', disabled: talk.busy, title: 'Tek görsel ya da kaydırmalı post: görselleri kendisi çizer. Çekim gerekmez' })),
     ...GROUPS.flatMap(([name, is], k) => {
@@ -239,14 +239,17 @@ $('#looping').onsubmit = (e) => {
 
 const [talk, words] = [$('#ideatalk'), $('#ideawords')];
 const EXAMPLES = ['Genç çiftçilere hitap eden komik bir şey düşün', 'Bunu daha kısa yap, sonunu değiştir', 'Bununla ilgili üç görsellik bir post düşün', 'Hiç konuşma olmasın, yalnız sesler', '/döngü 3 film hepsi kısa ve komik olsun'];
+// What was cut short, stopped or refused can be asked for once more, as long as nothing else was said since.
+const goesOn = (n, all) => (n === all.length - 1 && all[n - 1]?.who === 'you' ? el('div', {}, button('Sürdür', () => withWay(() => does('goOn')), { id: 'goon', class: 'main', title: 'Aynı işi kaldığı yerden sürdürür; yazdığı notlar duruyor' })) : null);
 function bubble(x, n, all) {
   const about = x.about && ideaOf(x.about);
   const tag = about && el('div', { class: 'of' }, button(about.title, () => choose(about.id)));
   if (x.who === 'you') return el('div', { class: 'you' }, x.text, tag);
   if (x.who === 'loop') return el('small', { class: 'soft' }, x.text);
-  if (x.trouble) return el('div', { class: 'claude trouble' }, whyOf(x), x.trouble === 'login' && !x.by && n === all.length - 1 ? el('div', {}, button('Girişi yenile', () => act('login'), { class: 'main' })) : null);
+  if (x.trouble) return el('div', { class: 'claude trouble' }, whyOf(x), x.trouble === 'login' && !x.by && n === all.length - 1 ? el('div', {}, button('Girişi yenile', () => act('login'), { class: 'main' })) : goesOn(n, all));
+  if (x.cut) return el('div', { class: 'claude trouble' }, 'Kurgu ya da bilgisayar kapandığı için bu iş yarıda kaldı. Yazılan notlar duruyor.', goesOn(n, all));
   const added = (x.added ?? []).map(ideaOf).filter(Boolean);
-  return el('div', { class: 'claude' }, signed(all, n), plain(x.text) || (x.stopped ? 'Durduruldu.' : 'Tamam.'), added.length ? el('div', { class: 'of' }, added.map((i) => button(i.title, () => choose(i.id)))) : null);
+  return el('div', { class: 'claude' }, signed(all, n), plain(x.text) || (x.stopped ? 'Durduruldu.' : 'Tamam.'), x.stopped ? goesOn(n, all) : null, added.length ? el('div', { class: 'of' }, added.map((i) => button(i.title, () => choose(i.id)))) : null);
 }
 const asks = () => el('div', { class: 'claude asks', role: 'group' }, 'Fikirci, çekimleri Google’ın Neon’una izletmek istiyor. Neon görüntüyü izler, sesi ve tonlamayı duyar.\n\nBunun için küçük kopyalar, sesleriyle birlikte Google’a gönderilir ve Google aboneliğinin sınırından harcar. İzin bu klasör ve ondan yapılan filmler için geçerli olur.\n',
   el('div', {}, button('İzin ver', () => does('neon', { yes: true }), { class: 'main' }), button('Hayır', () => does('neon', { yes: false }))));

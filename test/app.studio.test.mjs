@@ -1,7 +1,7 @@
 // The studio: ideas, the queue of films and the loop, with a stand-in for Claude.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openDesk } from '../src/app/desk.mjs';
 import { startServer } from '../src/app/server.mjs';
@@ -77,6 +77,35 @@ describe('ideas', () => {
     assert.equal(JSON.parse(readFileSync(join(dir, 'kurgu.json'), 'utf8')).clips?.length ?? 0, 0);
   }, { plan: [['Bütün çekimleri', `${RUN('know', 'say', 'Bir sayaç')}\nSAY Uzun liste`], ['Now be the judge', `${RUN('idea', 'add', JSON.stringify(idea('Sayaç')))}\nSAY Bir fikrim var`]] }));
 
+  test('that were cut short by the end of Kurgu say so, and go on with what was asked', () => studio(async (it) => {
+    const { dir, until, open, sent, again } = it;
+    again([['Then think up', 'SAY Devam ettim'], ['kısa', 'SAY Kısalttım'], ['', 'SAY Liste']]);
+    const file = join(dir, '.kurgu', 'studio', 'talk.json');
+    const begin = async (items) => { await it.s.close(); mkdirSync(join(dir, '.kurgu', 'studio'), { recursive: true }); writeFileSync(file, JSON.stringify({ items })); it.s = await open(); return until((x) => x.talk.items.length === items.length + 1); };
+    let p = await begin([{ who: 'you', text: 'Post fikirleri üret.', ask: 'post' }]);
+    assert.deepEqual([p.talk.items[1].who, p.talk.items[1].cut, p.talk.busy], ['claude', true, false]);
+    await it.s.goOn();
+    await until((x) => x.talk.busy);
+    p = await until((x) => !x.talk.busy);
+    assert.match(sent().at(-1), /new posts/);
+    assert.deepEqual(p.talk.items.slice(-2).map((i) => [i.who, i.text, i.ask]), [['you', 'Post fikirleri üret.', 'post'], ['claude', 'Devam ettim', undefined]]);
+    await assert.rejects(async () => it.s.goOn(), /nothing/);
+    await begin([{ who: 'you', text: 'daha kısa yap' }]);
+    await it.s.goOn();
+    await until((x) => x.talk.items.at(-1).text === 'Kısalttım');
+    assert.match(sent().at(-1), /daha kısa yap/);
+  }));
+  test('that are stopped twice say so twice', () => studio(async ({ s, until }) => {
+    s.say({ text: 'uzun düşün' });
+    await until((x) => x.talk.busy);
+    s.stopTalk();
+    await until((x) => !x.talk.busy && x.talk.items.length === 2);
+    s.goOn();
+    await until((x) => x.talk.busy);
+    s.stopTalk();
+    const p = await until((x) => !x.talk.busy && x.talk.items.length === 4);
+    assert.deepEqual(p.talk.items.map((i) => !!i.stopped), [false, true, false, true]);
+  }, { plan: [['uzun', 'WAIT 20000\nSAY Düşündüm', true]] }));
   test('a question for Neon waits for the user', () => studio(async ({ dir, s, until }) => {
     s.say({ text: 'izle' });
     await until((x) => x.talk.asking === 'neon');

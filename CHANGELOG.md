@@ -3,6 +3,13 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.48.0 (2026-12-30)
+
+- **Çizimler artık yalnız kâğıttan değil:** Yapay zekânın elinde pirinç, altın, bakır, çelik, demir, tahta, deri, taş, kumaş, emaye, plastik, lastik ve cam var; hepsi ışığı kendine göre alıyor (`k.stuff`). Dönen dişli çarklar (`k.gear`) ve yerin ışığı (`k.lamp`) da hazır.
+- **Film neyi anlattığını gösteriyor:** Yapılan, satılan ya da onarılan şey en geç filmin ortasına kadar bütün halde görünüyor. İlk izleyen, konsepti okumadan önce filmin ne hakkında olduğunu yalnız resimlerden söylemeye çalışıyor; söyleyemezse ilk kusur bu oluyor. Baştan sona tek renk film de kusur sayılıyor.
+- **İstenen süre tutuluyor:** "15 saniye olsun" denince fikirlerin hepsi 15 saniyelik geliyor. Eskiden çeşit olsun diye 18, 22, 28 saniyelikler de çıkıyordu.
+- **Yarıda kalan fikir işi sürüyor:** Kurgu ya da bilgisayar kapanınca, ya da iş durdurulunca Stüdyo'da "Sürdür" düğmesi çıkıyor. Çekimlere bakıldıkça notlar hemen yazılıyor, bu yüzden bakılanlara bir daha bakılmıyor.
+
 ## 2.47.0 (2026-12-28)
 
 - **Hesaplar doğrudan bağlanıyor:** Takvim'deki "Hesap bağla" ile Instagram, Facebook, YouTube, LinkedIn ve TikTok hesapları panele uğramadan bağlanıyor. Platformun sayfasından alınan iki kod bir kez yazılıyor, giriş kullanıcının kendi tarayıcısında yapılıyor, gerisi kendiliğinden geliyor. Gelmezse adres çubuğundaki adresi yapıştırmak yetiyor. Meta ve LinkedIn'de hazır anahtar da yapıştırılabiliyor.

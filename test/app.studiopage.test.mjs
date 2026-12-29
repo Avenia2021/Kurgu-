@@ -74,6 +74,25 @@ describe('the studio', { concurrency: 3, skip }, () => {
     await page.until(() => window.kurgu.state.board.clips[0].out > 60);
   }, { options: planned(PLAN) }));
 
+  test('what was stopped goes on with one button', open('add say 0-3', async ({ page, dir }) => {
+    await enter(page, dir);
+    await page.click('#ideawords');
+    await page.type('uzun düşün');
+    await page.key('Enter');
+    await page.until(() => window.kurgu.state.studio.talk.busy);
+    await page.key('Enter');
+    await has(page, '#ideatalk', 'Durduruldu');
+    await page.click('#goon');
+    await page.click('[data-way="plain"]'); // nobody has chosen that here yet
+    await page.until(() => window.kurgu.state.studio.talk.items.length === 3 && window.kurgu.state.studio.talk.busy);
+    assert.equal(await page.evaluate(() => window.kurgu.state.studio.talk.items[2].text), 'uzun düşün');
+    assert.equal(await page.evaluate(() => document.querySelector('#goon')), null);
+    await page.click('#ideawords');
+    await page.key('Enter');
+    await page.until(() => !window.kurgu.state.studio.talk.busy);
+    assert.equal(await page.evaluate(() => window.kurgu.state.studio.talk.items[3].stopped), true);
+  }, { options: planned([['uzun', 'WAIT 20000\nSAY Düşündüm', true]]) }));
+
   test('a talk about an idea changes the concept beside it, and what is being written stays', open('add say 0-3', async ({ page, dir }) => {
     await enter(page, dir);
     await page.click('[data-idea="f1"]');

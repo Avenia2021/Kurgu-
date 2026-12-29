@@ -251,7 +251,7 @@ export async function openHouse({ home, private: own = home, windows, claude, ev
 
   const meant = (dir) => { const desk = here(); return typeof dir === 'string' && same(desk.dir, dir) ? desk : fail('another project is open by now'); };
   // What the studio does for the window. Which folder is meant is said along, as with the project.
-  const STUDIO_DOES = ['think', 'say', 'stopTalk', 'newTalk', 'neon', 'approve', 'more', 'enough', 'hold', 'drop', 'bringBack', 'wish', 'start', 'stop', 'loop', 'endLoop', 'way', 'films', 'setAside'];
+  const STUDIO_DOES = ['think', 'goOn', 'say', 'stopTalk', 'newTalk', 'neon', 'approve', 'more', 'enough', 'hold', 'drop', 'bringBack', 'wish', 'start', 'stop', 'loop', 'endLoop', 'way', 'films', 'setAside'];
   const inStudio = (root) => (studio && typeof root === 'string' && same(studio.root, root) ? studio : fail('another project is open by now'));
   // Who works from the next answer on. yes: the user was told where it goes then, and wants that; always: in every folder.
   // of: the folder that was open when they were asked. A yes for one folder is none for another.

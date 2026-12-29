@@ -2,6 +2,7 @@
 // read on any ground, things that jump with weight, eyes that blink, a last coat of light and grain, and small sounds of a game or a stage.
 // Sizes are parts of the smaller side of the frame, so that they fit into every shape.
 import { chance } from './kit.js';
+import { stuff } from './stuff.js';
 
 const light = (c) => { const [r, g, b] = c; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
@@ -59,6 +60,8 @@ export function craft(k, tell = null, sized = null) {
   let one = null;
   const parts = (colour) => { one ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }); one.clearRect(0, 0, 1, 1); one.fillStyle = colour; one.fillRect(0, 0, 1, 1); return one.getImageData(0, 0, 1, 1).data; };
 
+  const things = stuff(k, { unit, under, parts });
+
   const paper = (x, colour = '#f3e6c8', { grain = 1, from = [0.3, 0.15] } = {}) => {
     x.save();
     x.fillStyle = colour; x.fillRect(0, 0, k.w, k.h);
@@ -106,7 +109,8 @@ export function craft(k, tell = null, sized = null) {
     return is;
   };
   // Words that are always whole inside the frame and readable: broken into lines, made smaller if need be, with an edge of the other brightness.
-  const say = (x, text, { at = [0.5, 0.5], size = 0.1, colour = '#fff4dc', font = 'Segoe UI', weight = 900, width = 0.88, align = 'center', box = null } = {}) => {
+  // edge: false gives them a soft shadow instead, for quiet films.
+  const say = (x, text, { at = [0.5, 0.5], size = 0.1, colour = '#fff4dc', font = 'Segoe UI', weight = 900, width = 0.88, align = 'center', box = null, edge = true } = {}) => {
     if (box) return write(x, text, box, { size, colour, font, weight, align });
     const most = width * k.w;
     const words = String(text).split('\n').map((l) => l.split(' '));
@@ -125,7 +129,8 @@ export function craft(k, tell = null, sized = null) {
     x.strokeStyle = light(parts(colour)) > 0.45 ? 'rgba(20,14,24,.92)' : 'rgba(255,248,232,.95)';
     x.lineWidth = px * 0.17; x.fillStyle = colour;
     const sx = align === 'center' ? left + w / 2 : align === 'right' ? left + w : left;
-    for (const draw of ['strokeText', 'fillText']) lines.forEach((l, i) => x[draw](l, sx, top + px * 1.15 * (i + 0.5)));
+    if (!edge) { x.shadowColor = x.strokeStyle; x.shadowBlur = px * 0.35; x.shadowOffsetY = px * 0.04; }
+    for (const draw of [edge ? 'strokeText' : 'fillText', 'fillText']) lines.forEach((l, i) => x[draw](l, sx, top + px * 1.15 * (i + 0.5)));
     x.restore();
     crosses(x, text, { x: left, y: top, w, h });
     measured(x, text, px, { x: left, y: top, w, h });
@@ -202,7 +207,7 @@ export function craft(k, tell = null, sized = null) {
     x.restore();
     return { x: tx, y: ty, angle };
   };
-  const figure = (x, { at = [0.5, 0.8], tall = 0.45, shape = 'loaf', colour = '#e8a04c', limbs = '#3a2430', hop: J = { up: 0, sx: 1, sy: 1 }, jump = 0.22, lean = 0, mood = 'open', look = [0, 0], arms = 'down', walk = null, turn = 1 } = {}) => {
+  const figure = (x, { at = [0.5, 0.8], tall = 0.45, shape = 'loaf', colour = '#e8a04c', limbs = '#3a2430', hop: J = { up: 0, sx: 1, sy: 1 }, jump = 0.22, lean = 0, mood = 'open', look = [0, 0], arms = 'down', walk = null, turn = 1, stuff: of = null } = {}) => {
     const body = typeof shape === 'function' ? shape : BODIES[shape];
     if (!body) throw new Error(`there is no shape "${shape}" (${Object.keys(BODIES).join(', ')})`);
     const H = tall * unit;
@@ -228,7 +233,7 @@ export function craft(k, tell = null, sized = null) {
     };
     arm(-1); arm(1);
     const path = new Path2D(); const one = new Path2D(); body(one); path.addPath(one, new DOMMatrix([w, 0, 0, b, 0, -leg]));
-    cut(x, path, colour, { lift: 0.9 });
+    if (of) things.stuff(x, path, of, { colour, lift: 0.9 }); else cut(x, path, colour, { lift: 0.9 });
     // Light from above on the left, dark below on the right, cheeks.
     x.save(); x.clip(path);
     const g = x.createLinearGradient(-w * 0.4, -leg - b, w * 0.4, -leg);
@@ -409,5 +414,5 @@ export function craft(k, tell = null, sized = null) {
     }
     return at;
   };
-  return { paper, cut, say, figure, hand, hop, shake, camera, eyes, finish, sfx, bed, tune };
+  return { ...things, paper, cut, say, figure, hand, hop, shake, camera, eyes, finish, sfx, bed, tune };
 }

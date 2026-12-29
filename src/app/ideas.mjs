@@ -25,7 +25,10 @@ export function openIdeas(root, { hands, claude: how, way, tell, changed, patien
   const at = (...x) => join(root, '.kurgu', ...x);
   const file = at('studio', 'talk.json');
   const kept = readJsonFile(file) ?? {};
-  const talk = { items: Array.isArray(kept.items) ? kept.items : [], busy: false, live: null, asking: null };
+  // An answer that never came: Kurgu was closed, or the computer.
+  const heard = Array.isArray(kept.items) ? kept.items : [];
+  if (heard.length && heard.at(-1).who !== 'claude') heard.push({ who: 'claude', text: '', cut: true });
+  const talk = { items: heard, busy: false, live: null, asking: null };
   let session = kept.session;
   let { told } = kept; // whether an answer ever came in it
   let by = kept.by ?? 'claude'; // whose talk that is
@@ -123,7 +126,8 @@ export function openIdeas(root, { hands, claude: how, way, tell, changed, patien
     // Is done with the answer: { text, trouble, stopped, added: the ids of new ideas }.
     // first: what has to be answered before it. That answer is not shown. It may be a function that takes a moment: the work has begun all the same,
     // so that it can be stopped then too.
-    say({ text, first, about, show = text, alone = false }) {
+    // ask: what the user pressed, for them who want to go on with it later.
+    say({ text, first, about, ask, show = text, alone = false }) {
       if (turn) return Promise.reject(new UserError('Claude is still answering here; wait for that or stop it'));
       if (!it || model !== how.model()) {
         dismiss();
@@ -135,7 +139,7 @@ export function openIdeas(root, { hands, claude: how, way, tell, changed, patien
       const [head, sofar] = [situation(about), soFar(talk.items)];
       return new Promise((done) => {
         turn = { about, alone, done, next: first && `${head}\n${text}`, seen: new Set(readStudio(root).ideas.map((i) => i.id)), stop: new AbortController(), commands: new Set() };
-        set({ busy: true, live: { text: '', doing: first ? 'Fikir topluyor' : 'Düşünüyor' }, items: [...talk.items, { who: alone ? 'loop' : 'you', text: show, ...(about ? { about } : {}) }].slice(-KEPT) });
+        set({ busy: true, live: { text: '', doing: first ? 'Fikir topluyor' : 'Düşünüyor' }, items: [...talk.items, { who: alone ? 'loop' : 'you', text: show, ...(about ? { about } : {}), ...(ask ? { ask } : {}) }].slice(-KEPT) });
         save();
         alive();
         const mine = turn;

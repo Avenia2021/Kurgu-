@@ -1,7 +1,7 @@
 // How new ideas are asked for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePosts, gather, gatherPosts, historyOf } from '../src/sparks.mjs';
+import { choose, choosePosts, gather, gatherPosts, historyOf } from '../src/sparks.mjs';
 
 const idea = (title, more) => ({ title, style: 'mizahi', line: 'x', seconds: 15, state: 'new', by: 'claude', ...more });
 const lots = (text) => text.split('\n').filter((l) => l.startsWith('   - '));
@@ -41,4 +41,8 @@ test('what became of the ideas before is told, and nothing when there are none',
   assert.deepEqual(historyOf([idea('A', { state: 'dropped' }), idea('B', { state: 'done', approvedAt: 'x', files: [{}], asked: ['sonu kısa'] }), idea('C', { state: 'done', by: 'loop', approvedAt: 'x', files: [{}] }), idea('D')]), [
     '- A: mizahi; x (15s; thrown away by the user)', '- B: mizahi; x (15s; chosen by the user; they wanted changed: sonu kısa)', '- C: mizahi; x (15s; made)', '- D: mizahi; x (15s; left lying)']);
   assert.match(gather(3, [idea('A')]), /What there is already[\s\S]*- A: /);
+});
+test('a length that was asked for holds for every idea', () => {
+  assert.match(choose(4), /without sound, can they say what it is about/);
+  assert.match(choose(4), /names a length[^\n]*EVERY one/);
 });

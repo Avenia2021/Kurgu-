@@ -27,8 +27,8 @@ const AGAIN = [2, 5, 15];
 // So long the rules of the calendar leave it alone, once the user has stopped it or it could not go on.
 const REST = 2 * 3_600_000;
 
-const KNOW = 'Bütün çekimleri tanı: notu olmayan her dosyaya bak, dinle ve notunu yaz.';
-const THINK = (n) => `Then think up ${n} new ideas for films out of these recordings and store them with "idea add". They have to differ from each other and from all that are there already, in form, length and mood. Begin with the one you believe in most.\n\n${choose(n)}`;
+const KNOW = 'Bütün çekimleri tanı: notu olmayan her dosyaya bak ve gördüğünü hemen not et, birkaç dosyada bir; dinlemeyi hepsinin notu yazılınca, yalnız konuşulanlarda yap.';
+const THINK = (n) => `Then think up ${n} new ideas for films out of these recordings and store them with "idea add". They have to differ from each other and from all that are there already, in form and mood, and in length where none was asked for. Begin with the one you believe in most.\n\n${choose(n)}`;
 
 const THINK_POSTS = (n) => `Then think up ${n} new posts and store them with "idea add". They have to differ from each other and from all that are there already.\n\n${choosePosts(n)}`;
 
@@ -301,12 +301,12 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
         if (ideas.busy) fail('Claude is still answering here; wait for that or stop it');
         const fresh = parts.known.fresh.length;
         // A post can be drawn from nothing: not even a recording has to be there.
-        return hands.ask('films', 'create').then(() => { ideas.say({ show: 'Post fikirleri üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gatherPosts, 3)}`, text: THINK_POSTS(3) }).catch(() => {}); });
+        return hands.ask('films', 'create').then(() => { ideas.say({ ask: 'post', show: 'Post fikirleri üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gatherPosts, 3)}`, text: THINK_POSTS(3) }).catch(() => {}); });
       }
       if (!parts.known.files) fail('nothing is read in here yet; a film needs recordings');
       const fresh = parts.known.fresh.length;
       const n = fresh && !parts.ideas.length ? 6 : 4;
-      ideas.say({ show: fresh ? 'Çekimleri tanı ve fikir üret.' : 'Yeni fikirler üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gather, n)}`, text: THINK(n) }).catch(() => {});
+      ideas.say({ ask: 'film', show: fresh ? 'Çekimleri tanı ve fikir üret.' : 'Yeni fikirler üret.', first: async () => `${fresh ? `${KNOW} ` : ''}${await lotsFor(gather, n)}`, text: THINK(n) }).catch(() => {});
       return null;
     },
     say({ text, id }) {
@@ -317,6 +317,13 @@ export async function openStudio(root, { claude, openDesk, tell, isOpen = () => 
       if (order) { this.loop({ until: order.until, count: order.turns, wish: order.task }); return; }
       if (ideas.busy) fail('Claude is still answering here; wait for that or stop it');
       ideas.say({ text: words, about: id }).catch(() => {});
+    },
+    // What was cut short, stopped or refused is asked once more. What was noted or stored until then stays.
+    goOn() {
+      const [asked, answer] = ideas.talk.items.slice(-2);
+      if (ideas.busy) fail('Claude is still answering here; wait for that or stop it');
+      if (asked?.who !== 'you' || !(answer?.cut || answer?.stopped || answer?.trouble)) fail('there is nothing to go on with');
+      return asked.ask ? this.think({ kind: asked.ask }) : this.say({ text: asked.text, id: asked.about });
     },
     stopTalk: () => ideas.stop(),
     newTalk: () => ideas.newTalk(),

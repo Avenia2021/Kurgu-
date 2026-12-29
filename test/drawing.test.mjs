@@ -323,6 +323,37 @@ export function draw(x, t, k) {
     const { lines } = await look(dir, 'yazi', { times: ['0', '0.5'] });
     assert.match(lines[0], /yazi {2}1\.00s/);
   });
+  // Not everything is paper: metal bends the light in bands, wood has a grain, glass lets through what lies behind it.
+  test('things are made of what they are made of, and what is no stuff is said', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    await write(dir, 'maden', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  const spread = (a, b, w, h) => { const d = x.getImageData(a, b, w, h).data; let [low, high] = [255, 0]; for (let i = 0; i < d.length; i += 4) { low = Math.min(low, d[i]); high = Math.max(high, d[i]); } return high - low; };
+  k.stuff(x, (p) => p.rect(0, 0, k.w, k.h), 'wood', { lift: 0 });
+  if (spread(100, 20, 60, 60) < 12) throw new Error('no grain');
+  k.stuff(x, (p) => p.arc(70, 90, 50, 0, 7), 'brass', { round: true });
+  if (spread(35, 55, 70, 70) < 90) throw new Error('no gleam');
+  const was = x.getImageData(240, 90, 1, 1).data[0];
+  x.fillStyle = '#ff0000'; x.fillRect(220, 70, 50, 50);
+  k.stuff(x, (p) => p.rect(200, 50, 90, 90), 'glass');
+  const [r, g] = x.getImageData(255, 110, 1, 1).data; if (r < 120 || g > 140) throw new Error('not to be seen through: ' + [r, g]);
+  // The wheel has a hole and gaps between its spokes, wherever the canvas stands, and is as large as was said.
+  const gear = k.gear(0, 0, 40, { teeth: 12, spokes: 4 });
+  if (x.isPointInPath(gear, 0, 0)) throw new Error('no hole');
+  let n = 0; let was2 = null; for (let a = 0; a < 720; a++) { const on = x.isPointInPath(gear, Math.cos(a / 114.6) * 20, Math.sin(a / 114.6) * 20); if (was2 !== null && on !== was2) n++; was2 = on; }
+  if (Math.round(n / 2) !== 4) throw new Error('spokes: ' + n);
+  if (!x.isPointInPath(gear, 33, 0) || x.isPointInPath(gear, 41, 0)) throw new Error('its size');
+  x.save(); x.translate(160, 100); x.scale(0.5, 0.5); k.stuff(x, gear, 'steel', { round: true }); x.restore();
+  for (const s of ['gold', 'copper', 'steel', 'iron', 'leather', 'stone', 'cloth', 'enamel', 'plastic', 'rubber']) k.stuff(x, new Path2D('M0 0H20V20H0Z'), s, { turn: t });
+  k.figure(x, { stuff: 'copper' });
+  const [before] = x.getImageData(5, 170, 1, 1).data; k.lamp(x, { at: [0.8, 0.2] }); if (x.getImageData(5, 170, 1, 1).data[0] >= before) throw new Error('no dark');
+  k.say(x, 'sessiz', { edge: false });
+}`);
+    await look(dir, 'maden', { times: ['0', '0.5'] });
+    await write(dir, 'peynir', 'export const film = { seconds: 1 }; export function draw(x, t, k) { k.stuff(x, (p) => p.rect(0, 0, 9, 9), "cheese"); }');
+    await refused(look(dir, 'peynir', { times: ['0'] }), /no such stuff: "cheese"; there are brass gold/);
+  });
   // Somebody with a body, a face, arms and legs, large enough without being told so; what the shape is called wrongly is said.
   test('a figure is large, stands on its feet and is known by its shapes', async () => {
     const dir = await project('say.mp4');

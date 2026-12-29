@@ -84,5 +84,7 @@ export function choose(n) {
   return [
     `Now be the judge of your list. Throw away what could be made of anybody's recordings just as well, what is only a montage with a nice mood, and what one would not tell a friend about in one sentence. Ask of each what those it is for see of themselves in it; if nothing, it has to be very good for another reason. Do not fall back on the safe ones: of two that are left, the bolder one wins, as long as it can be made well.`,
     `Keep the best ${n}${n > 1 ? ', each in another form, and those that are drawn each with another look' : ''}. Give each a turn or a surprise that the scenes really show, scene by scene, so that somebody who only reads the concept makes exactly this film and not a tame one.`,
+    'Ask of each as well: if a stranger sees it once, on a phone, without sound, can they say what it is about? What these people make, sell or mend has to be seen whole and in its own colours by the middle, not only be meant. An idea that needs its own explanation ("the line is really a spring") is out, or it shows the thing itself first.',
+    'Where the user or the note about "all" names a length, a shape or what must be in it, EVERY one of these films keeps to it to the second ("15 seconds" is 15, never 18 or 28), and tells less rather than longer. Only where nothing is named may the lengths differ.',
   ].join('\n');
 }

@@ -292,6 +292,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   yan yana, sırasız çizer. Aynı kod başka dosya verecekse `drawing.mjs` içindeki `MAKES` artırılır.
 - Çizimin hazır parçaları (`k.paper`, `k.cut`, `k.say`...) `src/closed/craft.js` içindedir, `help.mjs` anlatır, `guides.mjs` içindeki `EXAMPLE` gösterir: ChatGPT kuralı okuyunca
   değil, örneği görünce uyuyor. Birinin çizdiği değişirse `MAKES` artırılır. Çalışan kodu bozan `swap` geri alınır (`swapSeen`).
+- Malzemeleri (`k.stuff`), çarkı (`k.gear`) ve ışığı (`k.lamp`) `src/closed/stuff.js` çizer. Malzemenin ışığı şeklin yerine göredir: yeri, şekli çizen işlevden okunur (`drawnBy`), hazır `Path2D` ise ızgarada aranır (`boxOf`). Eskiden yalnız kâğıt
+  vardı; aynı konuyu yalın Claude Code'a da yaptırınca Kurgu'nun filmi tek renk çizgilerde kaldı ve anlattığı şey hiç görünmedi. Bu yüzden kılavuz konunun bütün göründüğü bir an ister, ilk izleyen de konsepti okumadan filmin neyi anlattığını söyler.
 - Kâğıttan ya da tabeladan taşan yazıyı `craft.js` içindeki `crosses` söyler: `k.cut` ile kesilen şekiller hatırlanır, `k.say` yazdığını altındakiyle karşılaştırır. Söz kapalı alandan yalnız `closed.mjs` içindeki `over` kapısından, kısa ve az sayıda çıkar.
 - Okunmayan yazıyı `drawing.mjs` içindeki `unread` söyler: `craft.js` (`measured`) her yazının kameradan sonraki boyunu ölçer, en büyük hali sayılır, 0 hiç bütünüyle görünmedi demektir. Eşik `TINY`; sayan sayı tek yazıdır.
   Boylar da kendi dar kapısından (`words`) çıkar. Yalnız `k.say` ölçülür, `fillText` ölçülmez.
@@ -322,6 +324,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Fikir iki cevapta istenir (`ideas.mjs` içindeki `first`): önce uzun liste (`sparks.mjs` içindeki `gather`), sonra eleme (`choose`). Tek mesajda istenince ChatGPT ilk
   aklına geleni saklıyordu. İlk cevap yazışmada görünmez. Kuranın listeleri ve fikirlerin başına ne geldiği (`historyOf`) `sparks.mjs`tedir. Çekilen kura
   `studyo.json` içindeki `lots`ta durur (`lotsFor`): listenin hepsi çıkmadan hiçbiri yeniden çekilmez.
+- Cevabı gelmeden kesilen fikir işi açılışta `cut` diye işaretlenir (`ideas.mjs`); ne istendiği kullanıcının sözünün yanındaki `ask`tadır, `goOn` onu yineler. Notlar bakıldıkça yazılır, dinleme sonra gelir: kesilen iş baktığını yitirmesin.
+- İstenen süre, biçim ve yer çeşitlilikten önce gelir (`choose`): bütün fikirler ona uyar.
 - Filmi yapan notları ve kaynakları, ilk izleyen de çizelgeyi, `review`ı ve filmin karelerini ilk mesajda hazır bulur (`maker.mjs` içindeki `known`). Bakılamayan şey filmi
   durdurmaz, kendileri bakar.
 - İlk izleyen önce her sahnede ne gördüğünü sayarak yazar (`SEEN`), sonra kusurları ve zayıf sahneleri ayrı söyler: "kopan geri gelmesin" kuralını okumak ChatGPT'ye yetmedi, saydırınca iki denemede de buldu. Kusur yoksa bunu `isNothing` anlar. Bir şey bulduysa düzeltilen film bir kez daha izlenir (`work.twice`), ondan sonra düzeltilir ama bir daha izlenmez; post üç kez görülür (`thrice`), çünkü son düzeltme de bozabiliyor.
