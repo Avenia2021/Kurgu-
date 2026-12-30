@@ -10,7 +10,7 @@
 // What it was started with and sent is noted in the file STAND_IN_LOG names. With STAND_IN_LINGER it takes
 // so many milliseconds to end.
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const argv = process.argv.slice(2);
@@ -50,12 +50,19 @@ async function use(args) {
 function planned(text) {
   const file = process.env.STAND_IN_PLAN;
   if (!file || !existsSync(file)) return text;
-  const plan = JSON.parse(readFileSync(file, 'utf8'));
-  const i = plan.findIndex(([pattern]) => new RegExp(pattern).test(text));
-  if (i < 0) return text;
-  const [, orders, always] = plan[i];
-  if (!always) writeFileSync(file, JSON.stringify(plan.filter((_, k) => k !== i)));
-  return orders;
+  // Several of them work at the same time: one that read what another had half written broke down.
+  const mine = `${file}.lock`;
+  for (let n = 0; ; n++) {
+    try { mkdirSync(mine); break; } catch (e) { if (n > 1000) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
+  }
+  try {
+    const plan = JSON.parse(readFileSync(file, 'utf8'));
+    const i = plan.findIndex(([pattern]) => new RegExp(pattern).test(text));
+    if (i < 0) return text;
+    const [, orders, always] = plan[i];
+    if (!always) writeFileSync(file, JSON.stringify(plan.filter((_, k) => k !== i)));
+    return orders;
+  } finally { rmdirSync(mine); }
 }
 
 async function answer(message) {

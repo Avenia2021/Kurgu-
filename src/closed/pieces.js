@@ -60,7 +60,7 @@ export function piecesOf({ fps, pieces }, things) {
   // k.piece of a scene or of a piece: uses is what that one takes, kit what it works with, pen where it draws unless it says so.
   function drawer(uses, kit, pen) {
     return (...said) => {
-      const [on, called, { t = kit.t, x = 0.5, y = 0.9, h = 0.5, turn = 1, knobs = {} } = {}] = typeof said[0] === 'string' ? [pen, ...said] : said;
+      const [on, called, { t = kit.t, x = 0.5, y = 0.9, h = 0.5, turn = 1, mid = false, knobs = {} } = {}] = typeof said[0] === 'string' ? [pen, ...said] : said;
       const use = uses.find((u) => u.kind === 'piece' && u.name === called);
       if (!use) throw new Error(`k.piece: uses names no drawing "${called}"; e.g. export const uses = { ${/^[a-z]\w*$/i.test(called) ? called : 'adam'}: 'adam piece' }`);
       if (![t, x, y, h, turn].every(Number.isFinite)) throw new Error(`k.piece "${called}": t, x, y, h and turn have to be numbers`);
@@ -83,9 +83,9 @@ export function piecesOf({ fps, pieces }, things) {
       on.imageSmoothingQuality = 'high';
       on.translate(x * kit.w, y * kit.h);
       on.scale(turn, 1);
-      on.drawImage(one.canvas, -wide / 2, -high, wide, high);
+      on.drawImage(one.canvas, -wide / 2, mid ? -high / 2 : -high, wide, high);
       on.restore();
-      return { x: x * kit.w - wide / 2, y: y * kit.h - high, w: wide, h: high };
+      return { x: x * kit.w - wide / 2, y: y * kit.h - (mid ? high / 2 : high), w: wide, h: high };
     };
   }
   return { drawer, settled };

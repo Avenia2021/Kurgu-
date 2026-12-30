@@ -22,7 +22,7 @@ import { isPicture, postOf } from './studio.mjs';
 import { DEFAULT_CANVAS } from './timeline.mjs';
 import { parseRange, parseTime } from './timeparse.mjs';
 
-const MAKES = 3; // raise it when the same code gives another file
+const MAKES = 4; // raise it when the same code gives another file
 const LARGE = 400_000;
 const mark = (...x) => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 const place = (p, name, ending) => join(p.dir, DRAWN, `${name}${ending}`);

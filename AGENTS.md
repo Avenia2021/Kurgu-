@@ -302,6 +302,7 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
   (`wasDrawn`, `project.mjs`): orada duyulan her şeyi biri yazmıştır.
 - Eli `k.hand` çizer (`craft.js`): her duruş, parmakların `open` ile arasında yürütülen eğrileridir, bu yüzden el her duruşa açılıp kapanır. Tuttuğu şeyi `held` çizer; duruşa göre parmakların arkasında, avucun önünde kalır.
   `hold` (telefon, kart) ayrıdır: tutulan şey dik kalır, kol bilekten döner (`turned`); parmaklar bütünüyle arkaya, kenardan dönen yarıları bir de öne çizilir. Kenarın yeri `wide`dan gelir (`E`).
+  `write` (kalem) tutulanı elin üstünden geriye yatırır (`along`), ucu tam `at`tedir. Hazır çizim avuca `k.piece(x, ad, { x: 0, y: 0, mid: true })` ile konur.
 - Aynı yerde geçen sahne tek çizimdir; uzak, yakın ve kayan planı `k.camera` verir (`craft.js`). Kılavuzdaki örnek onu da gösterir: tek yerden bakan film, yalın Claude Code'un yaptığının gerisinde kaldı.
 - Çizimin ayarlarını (`export const knobs`) `knobs.mjs` kodu çalıştırmadan okur: yalnız düz değerler anlaşılır. Kapalı alan, kodun gerçekten verdiği adları okunanlarla karşılaştırır;
   uymuyorsa hata verir. Değiştirilen değer koda değil `drawn.json`a yazılır (`setKnobs`), koddaki değer sonradan değişirse düşer (`keptAfter`): son söz, son yazanındır. Yalnız koddan farklı olan saklanır.

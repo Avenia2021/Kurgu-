@@ -151,6 +151,8 @@ export function craft(k, tell = null, sized = null) {
     point: { to: [1.04, -0.17], ways: [[0.5, -0.17, 0.68, -0.18, 0.86, -0.18, 1.02, -0.17], [0.5, -0.05, 0.66, -0.07, 0.72, -0.02, 0.6, 0.01], [0.49, 0.07, 0.64, 0.06, 0.69, 0.1, 0.58, 0.13], [0.46, 0.17, 0.58, 0.17, 0.62, 0.2, 0.53, 0.22], [0.14, -0.13, 0.28, -0.24, 0.42, -0.2, 0.56, -0.08]] },
     pinch: { to: [0.93, -0.12], ways: [[0.48, -0.12, 0.66, -0.3, 0.86, -0.32, 0.93, -0.15], [0.52, -0.02, 0.7, -0.14, 0.84, -0.12, 0.86, 0], [0.5, 0.08, 0.66, 0.02, 0.78, 0.05, 0.78, 0.14], [0.46, 0.17, 0.58, 0.14, 0.67, 0.17, 0.66, 0.25], [0.16, -0.1, 0.4, -0.16, 0.66, -0.06, 0.92, -0.08]] },
     grip: { to: [0.62, 0], ways: [[0.42, -0.2, 0.62, -0.25, 0.8, -0.24, 0.74, -0.16], [0.44, -0.07, 0.66, -0.11, 0.84, -0.1, 0.77, -0.03], [0.44, 0.06, 0.65, 0.03, 0.82, 0.04, 0.75, 0.1], [0.42, 0.18, 0.6, 0.16, 0.74, 0.17, 0.68, 0.22], [0.12, -0.08, 0.2, -0.36, 0.5, -0.44, 0.68, -0.34]] },
+    // A pencil, a brush, a knife: at is where its point touches, along is the way from there back over the hand.
+    write: { to: [1.08, -0.1], along: [-0.945, -0.33], ways: [[0.48, -0.15, 0.62, -0.21, 0.78, -0.21, 0.89, -0.17], [0.5, -0.03, 0.7, -0.02, 0.88, -0.04, 0.87, -0.1], [0.5, 0.09, 0.68, 0.09, 0.82, 0.09, 0.77, 0.02], [0.46, 0.18, 0.6, 0.19, 0.72, 0.2, 0.69, 0.13], [0.12, -0.08, 0.3, -0.42, 0.58, -0.42, 0.79, -0.26]] },
     // Something flat, a phone or a card, that lies in the hand: its half width is E. The palm is behind it, four fingers come round one edge, the thumb over the other.
     hold: { to: [0.62, 0], ways: [0.8, 0.67, 0.54, 0.42].map((a, n) => [0.5, 0.1, a, 'E+0.17', a + 0.03, 'E+0.11', a + 0.02 - n * 0.006, 'E-0.1']).concat([[0.14, '-E+0.05', 0.3, '-E-0.15', 0.52, '-E-0.08', 0.7, '-E+0.11']]),
       loose: [0.8, 0.67, 0.54, 0.42].map((a, n) => [0.5, 0.1, a, 'E+0.06', a + 0.05, 'E+0.17', a + 0.1 - n * 0.02, 'E+0.3']).concat([[0.14, '-E+0.05', 0.26, '-E-0.12', 0.4, '-E-0.2', 0.55, '-E-0.27']]) },
@@ -219,7 +221,7 @@ export function craft(k, tell = null, sized = null) {
       if (n < 4 ? !['grip', 'hold'].includes(pose) || u < 0.5 : true) nail(n, p);
     };
     const cloth = new Path2D(); cloth.moveTo(-0.3 * L, -0.25 * L); cloth.lineTo(far, -0.25 * L + far * 0.025); cloth.lineTo(far, 0.25 * L - far * 0.025); cloth.lineTo(-0.3 * L, 0.25 * L); cloth.closePath();
-    const things = () => { if (held) { x.save(); x.translate((POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, (POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L); if (flip) x.scale(1, -1); x.rotate(flat ? Math.PI / 2 : -angle); held(x, L); x.restore(); } };
+    const things = () => { if (held) { x.save(); x.translate((POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, (POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L); if (flip) x.scale(1, -1); x.rotate(flat ? Math.PI / 2 : want.along ? Math.atan2(want.along[0], flip ? want.along[1] : -want.along[1]) + tilt : tilt - angle); held(x, L); x.restore(); } };
     const base = () => { cut(x, palm, skin, { lift: 0.6 }); shade(palm, 0.2, -0.27, 0.4, 0.27, 1); };
     if (flat) {
       // The wrist goes with the arm, under a palm with a round end: however it bends, nothing sticks out.
@@ -236,7 +238,7 @@ export function craft(k, tell = null, sized = null) {
         if (n < 4) shade(p, 0.5, E - 0.1, 0.7, E + 0.2, 0.8); else nail(n, p);
         x.restore();
       }
-    } else if (pose === 'pinch') { draw(4); things(); for (const n of [3, 2, 1, 0]) draw(n); base(); } else if (pose === 'grip') { base(); things(); for (const n of [3, 2, 1, 0, 4]) draw(n); } else { things(); draw(4); for (const n of [3, 2, 1, 0]) draw(n); base(); }
+    } else if (pose === 'pinch') { draw(4); things(); for (const n of [3, 2, 1, 0]) draw(n); base(); } else if (pose === 'write') { base(); for (const n of [3, 2, 1]) draw(n); things(); for (const n of [0, 4]) draw(n); } else if (pose === 'grip') { base(); things(); for (const n of [3, 2, 1, 0, 4]) draw(n); } else { things(); draw(4); for (const n of [3, 2, 1, 0]) draw(n); base(); }
     turned(() => {
     cut(x, cloth, sleeve, { lift: 1 });
     const cuff = new Path2D(); cuff.roundRect(-0.36 * L, -0.27 * L, 0.13 * L, 0.54 * L, 0.03 * L); cut(x, cuff, sleeve, { lift: 0.7 });

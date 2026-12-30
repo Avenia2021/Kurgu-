@@ -467,6 +467,32 @@ export function draw(x, t, k) {
 }`);
     await look(dir, 'tut', { times: ['0'] });
   });
+  test('a hand writes with the point of the pencil where it was asked for, and holds a drawing of its own between its fingers', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x320');
+    await write(dir, 'kart', "export const film = { seconds: 1, clear: true, size: [100, 200] }; export function draw(x, t, k) { x.fillStyle = '#00ff00'; x.fillRect(0, 0, k.w, k.h); }");
+    await write(dir, 'yaz', `export const film = { seconds: 1 };
+export const uses = { kart: 'kart piece' };
+export function draw(x, t, k) {
+  const o = x.getTransform(); const near = (a, b) => Math.abs(a - b) < 0.01;
+  for (const flip of [false, true]) for (const from of [[1.1, 1], [0.8, -0.2], [-0.2, 0.6]]) {
+    let m = null;
+    k.hand(x, { at: [0.4, 0.45], from, pose: 'write', flip, held: (y) => { m = y.getTransform(); } });
+    if (!near(m.e, o.a * 0.4 * k.w + o.e) || !near(m.f, o.d * 0.45 * k.h + o.f)) throw new Error('writes elsewhere');
+    if (m.a * m.d - m.b * m.c <= 0) throw new Error('what it holds is seen in a mirror');
+    // The other end of the pencil lies back over the hand: nearer to where the arm comes from than its point.
+    const arm = [(from[0] - 0.4) * k.w, (from[1] - 0.45) * k.h];
+    if (-m.c * arm[0] - m.d * arm[1] <= 0) throw new Error('the pencil points away from the hand');
+  }
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+  k.hand(x, { at: [0.5, 0.45], from: [0.6, 1.2], wide: 0.4, pose: 'hold', skin: '#ff8800', held: (y) => k.piece(y, 'kart', { x: 0, y: 0, mid: true, h: 0.8 }) });
+  const { data, width } = x.getImageData(0, 0, x.canvas.width, x.canvas.height);
+  const at = (u, v) => { const i = (Math.round(o.d * v * k.h) * width + Math.round(o.a * u * k.w)) * 4; return [data[i], data[i + 1]]; };
+  if (at(0.5, 0.07)[1] < 200 || at(0.5, 0.07)[0] > 90 || at(0.5, 0.02)[0] < 200) throw new Error('the card is not in the middle of the hand');
+  if (!Array.from({ length: 60 }, (_, i) => at(0.67, 0.1 + i / 80)).some(([r, g]) => r > 150 && g < 200)) throw new Error('no finger lies over the card');
+}`);
+    await look(dir, 'yaz', { times: ['0'] });
+  });
   // What it holds is where it was asked for, and its arm never ends in the middle of the picture.
   test('a hand holds a thing where it should be, and its arm comes from outside', async () => {
     const dir = await project('say.mp4');
@@ -488,7 +514,7 @@ export function draw(x, t, k) {
   }
 }`);
     await look(dir, 'el', { times: ['0'] });
-    for (const [n, what, why] of [['pat', "{ pose: 'fist' }", /no pose "fist" \(open, point, pinch, grip, hold/], ['en', "{ pose: 'hold', wide: 0 }", /k\.hand: wide/], ['yer', '{ at: 0.5 }', /k\.hand: at/]]) {
+    for (const [n, what, why] of [['pat', "{ pose: 'fist' }", /no pose "fist" \(open, point, pinch, grip, write, hold/], ['en', "{ pose: 'hold', wide: 0 }", /k\.hand: wide/], ['yer', '{ at: 0.5 }', /k\.hand: at/]]) {
       await write(dir, n, `export const film = { seconds: 1 }; export function draw(x, t, k) { k.hand(x, ${what}); }`);
       await refused(look(dir, n, { times: ['0'] }), why);
     }

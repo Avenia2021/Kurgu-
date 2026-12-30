@@ -735,9 +735,12 @@ carried from one to the next. There is no page, so no document: another canvas i
   k.hand(x, { at: [0.5, 0.4], from: [0.8, 1.2], size: 0.35, pose: 'pinch', close: k.go(t, 1, 1.4), skin: '#d99a72', sleeve: '#33415c', flip: false, held: (x, L) => { ... } })
                          a hand with its arm. at: where it touches or holds; from: where the arm comes from, outside the picture; size: its length
                          pose: open point pinch (a slip, a crumb) grip (a pole, a handle, across the arm)
+                         write (a pencil, a brush, a knife: at is where its point touches; in held draw it standing upright with the point at 0, 0)
                          hold (a phone, a photo, a card: palm behind it, thumb and fingers over its edges); close: 0 open to 1 in its pose, so that it takes hold
-                         for hold also wide: how wide the held thing is, a share of the smaller side; the hand grows to fit, the thing stays upright. tilt turns both
+                         for hold also wide: how wide the held thing is, a share of the smaller side; the hand grows to fit, the thing stays upright. tilt turns both; in the other poses it turns what is held
                          held draws the thing between the fingers: upright, 0, 0 is at, L the length of the hand. Move at, and the thing goes along
+                         a drawing of its own is held with: held: (x) => k.piece(x, 'telefon', { x: 0, y: 0, mid: true, h: 0.8 }), so that the fingers lie over it
+                         what hangs, a bag or a bucket, hangs from an arm that comes from above: from: [0.6, -0.2]
   k.eyes(x, cx, cy, r, { mood: 'open wide happy shut', look: [1, 0] })   eyes that blink: anything becomes somebody
   k.hop(t, 3, 8, 5)      five jumps from second 3 to 8: { up, sx, sy }; y = ground - up * height, x.scale(sx, sy) with its feet at 0
   k.shake(x, t, 8.5, { size: 0.02 })   a blow at second 8.5: before anything is drawn; the edge of the picture never opens
@@ -749,7 +752,7 @@ carried from one to the next. There is no page, so no document: another canvas i
                          Without it every pause between two sounds is a hole. Give scenes of one place the same bed, all through
   k.tune(a, 'C4 E4 G4 - C5:2', { from: 0, beat: 0.25, vol: 0.4, type: 'triangle' })   a melody; - is a rest, :2 lasts two beats
   k.piece('adam', { t, x: 0.3, y: 0.9, h: 0.6, turn: 1, knobs: { ten: '#3a7' } })   another drawing, live, at second t of its own: x, y is the middle of its
-                         lower edge, h how high its whole picture is, both parts of the frame like at and tall; with
+                         lower edge (with mid: true the middle of all of it), h how high its whole picture is, both parts of the frame like at and tall; with
                          uses = { adam: 'adam piece' }. Draw such a piece with clear: true and a size: [600, 900] that it fills. Its sound is not heard.
                          A drawing cannot use one that uses it. When the piece changes, the scenes with it have to be made again
   k.uses.ucak            a picture: x.drawImage(k.uses.ucak, 0, 0, w, h). A sound: s.buffer = k.uses.ses

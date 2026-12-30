@@ -3,6 +3,11 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.51.0 (2026-12-30)
+
+- **Çizilen el yazı yazabiliyor:** Kalem, fırça ya da bıçak parmakların arasında gerçek gibi duruyor, ucu tam yazılan yere geliyor. Eskiden kalem elin altında kayboluyordu.
+- **El, hazır bir çizimi tutabiliyor:** Ayrı çizilmiş bir telefon ya da kart avuca konuyor, parmaklar üstüne geliyor. Eldeki poşet sallanabiliyor.
+
 ## 2.50.0 (2026-12-30)
 
 - **Çizilen el artık telefon tutabiliyor:** Telefon, fotoğraf ya da kart avuçta duruyor; başparmak ve dört parmak kenarlarından sarıyor, ekran okunuyor. Eskiden parmaklar kenarda kopuk kopuk duruyordu.
