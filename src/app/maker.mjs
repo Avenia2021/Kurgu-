@@ -321,7 +321,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
   function wrongLength({ seconds }) {
     const { total, canvas } = desk.parts.board;
     const is = total / canvas.fps;
-    return Math.abs(is - seconds) > Math.max(1, seconds * 0.15) ? `The film is ${is.toFixed(1)} seconds long; the concept says ${seconds}. Bring it there without hurrying what has to be read or heard.` : '';
+    return Math.abs(is - seconds) > Math.max(0.5, seconds * 0.05) ? `The film is ${is.toFixed(1)} seconds long; the concept says ${seconds}. Bring it there without hurrying what has to be read or heard.` : '';
   }
   // A drawing whose code was changed and not made again: the film would show the old one, and nobody would say so.
   function olds() {

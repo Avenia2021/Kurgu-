@@ -3,6 +3,12 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.50.0 (2026-12-30)
+
+- **Çizilen el artık telefon tutabiliyor:** Telefon, fotoğraf ya da kart avuçta duruyor; başparmak ve dört parmak kenarlarından sarıyor, ekran okunuyor. Eskiden parmaklar kenarda kopuk kopuk duruyordu.
+- **Sahneler birbirini tutuyor:** Büyüyen bir şey (mesaj yığını, fiş, duvardaki notlar) tek parça olarak çiziliyor ve her sahne onu kullanıyor; sonraki sahnede azalmış olarak dönmüyor.
+- **Süre tutuyor:** 15 saniye istenen film en çok 0,75 saniye sapabiliyor, daha fazlası düzelttiriliyor. Eskiden pay iki saniyeyi geçiyordu.
+
 ## 2.49.0 (2026-12-30)
 
 - **Yalnız sesi değişen sahne birkaç saniyede hazır:** Eskiden bir sesi yarım saniye kaydırmak bile sahnenin bütün karelerini yeniden çizdiriyordu. Artık resimler olduğu gibi kalıyor, yalnız ses yenileniyor.

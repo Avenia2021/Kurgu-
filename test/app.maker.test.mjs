@@ -207,6 +207,11 @@ describe('a film', () => {
     assert.match(sent()[2].text, /The film is 4\.0 seconds long; the concept says 6/);
   }, { idea: { seconds: 6 }, plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ['^Somebody who saw', `${RUN('do', 'trim c1 out=5.9')}\nSAY Uzattım`]] }));
 
+  test('that is a second too short is told so, too', () => studio(async ({ make, sent }) => {
+    await make();
+    assert.match(sent()[2].text, /The film is 4\.0 seconds long; the concept says 5/);
+  }, { idea: { seconds: 5 }, plan: [['^Make this film', CUT], ['^Look at this film', 'SAY NOTHING'], ['^Somebody who saw', `${RUN('do', 'trim c1 out=4.9')}\nSAY Uzattım`]] }));
+
   test('for which there is no Claude just now goes on where it was, with the same talk', () => studio(async ({ make, told, again, sent, started, idea }) => {
     await assert.rejects(make, (e) => e.code === 'TROUBLE' && e.kind === 'limit');
     assert.deepEqual([idea().state, idea().work.step, idea().work.begun], ['making', 'mend', true]);

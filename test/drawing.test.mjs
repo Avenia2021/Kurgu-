@@ -450,6 +450,23 @@ export function draw(x, t, k) {
     assert.match(seen, /too small[^\n]*"ince uzun satır"/);
     assert.doesNotMatch(seen, /never whole/, 'five moments do not tell');
   });
+  test('a hand holds a phone from behind: its fingers lie on the edges and leave the screen free', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x320');
+    await write(dir, 'tut', `export const film = { seconds: 1 };
+export function draw(x, t, k) {
+  for (const flip of [false, true]) {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
+    k.hand(x, { at: [0.5, 0.45], from: [0.7, 1.2], wide: 0.4, pose: 'hold', flip, skin: '#ff8800', sleeve: '#0000ff', held: (y) => { y.fillStyle = '#00ff00'; y.fillRect(-0.2 * k.w, -0.4 * k.w, 0.4 * k.w, 0.8 * k.w); } });
+    const m = x.getTransform(); const { data, width } = x.getImageData(0, 0, x.canvas.width, x.canvas.height);
+    const at = (u, v) => { const i = (Math.round(m.d * v * k.h + m.f) * width + Math.round(m.a * u * k.w + m.e)) * 4; return data[i + 1] > 200 && data[i] < 90 ? 'phone' : data[i] > 150 && data[i + 1] < 200 ? 'skin' : 'else'; };
+    const row = (u) => Array.from({ length: 60 }, (_, i) => at(u, 0.1 + i / 80));
+    if (at(0.5, 0.15) !== 'phone' || row(0.5).slice(0, 55).includes('skin')) throw new Error('the middle is covered: ' + row(0.5));
+    for (const u of [0.33, 0.67]) if (row(u).filter((v) => v === 'skin').length < 4) throw new Error('nothing holds it at ' + u + ', flip ' + flip);
+  }
+}`);
+    await look(dir, 'tut', { times: ['0'] });
+  });
   // What it holds is where it was asked for, and its arm never ends in the middle of the picture.
   test('a hand holds a thing where it should be, and its arm comes from outside', async () => {
     const dir = await project('say.mp4');
@@ -457,7 +474,7 @@ export function draw(x, t, k) {
     await write(dir, 'el', `export const film = { seconds: 1 };
 export function draw(x, t, k) {
   const see = (px, py) => [...x.getImageData(Math.round(px * k.w), Math.round(py * k.h), 1, 1).data];
-  for (const pose of ['open', 'point', 'pinch', 'grip']) for (const flip of [false, true]) for (const from of [[0.9, 0.9], [0.5, 0.6], [-0.2, 0.4]]) {
+  for (const pose of ['open', 'point', 'pinch', 'grip', 'hold']) for (const flip of [false, true]) for (const from of [[0.9, 0.9], [0.5, 0.6], [-0.2, 0.4]]) {
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, k.w, k.h);
     let there = null;
     const held = (y, L) => { const m = y.getTransform(); there = [m.e, m.f, m.b, m.a > 0, m.d > 0]; };
@@ -471,7 +488,7 @@ export function draw(x, t, k) {
   }
 }`);
     await look(dir, 'el', { times: ['0'] });
-    for (const [n, what, why] of [['pat', "{ pose: 'fist' }", /no pose "fist" \(open, point, pinch, grip/], ['yer', '{ at: 0.5 }', /k\.hand: at/]]) {
+    for (const [n, what, why] of [['pat', "{ pose: 'fist' }", /no pose "fist" \(open, point, pinch, grip, hold/], ['en', "{ pose: 'hold', wide: 0 }", /k\.hand: wide/], ['yer', '{ at: 0.5 }', /k\.hand: at/]]) {
       await write(dir, n, `export const film = { seconds: 1 }; export function draw(x, t, k) { k.hand(x, ${what}); }`);
       await refused(look(dir, n, { times: ['0'] }), why);
     }

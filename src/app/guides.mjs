@@ -209,7 +209,7 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
   table of wood is believed, and thin lines in one colour on black are not. A whole film in one colour tires after three seconds; do it only if the concept says so, and then what it is about has the second colour.
 - What the film is about (what they make, sell or mend) is seen whole at least once in the first half, large, in its own shape and colour, so that a stranger without sound can name it.
 - Whatever the scene is about is large: a figure takes at least a quarter of the height of the frame. In the first half second something moves already.
-- A hand is always k.hand, never drawn by eye: it opens, closes, and what it takes goes along with it (held).
+- A hand is always k.hand, never drawn by eye: it opens, closes, and what it takes goes along with it (held). A phone, a photo or a card in a hand is the pose 'hold', with the thing drawn in held.
 - Whoever acts in a scene is a k.figure: it has a face, limbs and the right size already. Then make it somebody of this film: a body of its own with shape,
   a crust, a hat, a crack, a way to walk; the same bare figure in every film looks like a template. Its mood changes with what happens to it.
 - A place has at least three layers: what is far behind, where it happens, something near. An empty wall with one line in it is no place.
@@ -221,6 +221,8 @@ const DRAWING = `- First say to yourself what the scene is made of (paper, ink, 
 - What goes on in one place is one drawing, not several: at every cut between two drawings of the same place something jumps (a door that was half shut is
   open again, a colour turns cold). If there has to be a cut, the second begins with exactly the numbers the first ends with; compare the two frames.
 - What has changed stays changed: what was torn off, eaten, opened or written in one scene is so in every later one, too, and a sign keeps its words. Count it before you call the film done.
+- What is seen twice and grows between (a chat, a pile, a bill, a wall of notes) is a piece of its own with a knob for how far it has got (\`k.piece\`). Every scene takes that
+  piece; drawn a second time by hand it always comes back with less in it than before.
 - One drawing is not one view. A film that looks at its place from the same spot for more than three or four seconds is left. Use k.camera: the whole place, then
   near to a face or a hand, then along with whoever runs, near again for the blow. Every shot shows something the one before did not; words and a score lie over it, outside.
 - What the joke hangs on stays long enough to be understood: a blow or a catch at least half a second at rest. The words at the end stand whole for 2.5

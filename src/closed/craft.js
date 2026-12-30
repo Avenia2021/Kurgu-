@@ -151,16 +151,28 @@ export function craft(k, tell = null, sized = null) {
     point: { to: [1.04, -0.17], ways: [[0.5, -0.17, 0.68, -0.18, 0.86, -0.18, 1.02, -0.17], [0.5, -0.05, 0.66, -0.07, 0.72, -0.02, 0.6, 0.01], [0.49, 0.07, 0.64, 0.06, 0.69, 0.1, 0.58, 0.13], [0.46, 0.17, 0.58, 0.17, 0.62, 0.2, 0.53, 0.22], [0.14, -0.13, 0.28, -0.24, 0.42, -0.2, 0.56, -0.08]] },
     pinch: { to: [0.93, -0.12], ways: [[0.48, -0.12, 0.66, -0.3, 0.86, -0.32, 0.93, -0.15], [0.52, -0.02, 0.7, -0.14, 0.84, -0.12, 0.86, 0], [0.5, 0.08, 0.66, 0.02, 0.78, 0.05, 0.78, 0.14], [0.46, 0.17, 0.58, 0.14, 0.67, 0.17, 0.66, 0.25], [0.16, -0.1, 0.4, -0.16, 0.66, -0.06, 0.92, -0.08]] },
     grip: { to: [0.62, 0], ways: [[0.42, -0.2, 0.62, -0.25, 0.8, -0.24, 0.74, -0.16], [0.44, -0.07, 0.66, -0.11, 0.84, -0.1, 0.77, -0.03], [0.44, 0.06, 0.65, 0.03, 0.82, 0.04, 0.75, 0.1], [0.42, 0.18, 0.6, 0.16, 0.74, 0.17, 0.68, 0.22], [0.12, -0.08, 0.2, -0.36, 0.5, -0.44, 0.68, -0.34]] },
+    // Something flat, a phone or a card, that lies in the hand: its half width is E. The palm is behind it, four fingers come round one edge, the thumb over the other.
+    hold: { to: [0.62, 0], ways: [0.8, 0.67, 0.54, 0.42].map((a, n) => [0.5, 0.1, a, 'E+0.17', a + 0.03, 'E+0.11', a + 0.02 - n * 0.006, 'E-0.1']).concat([[0.14, '-E+0.05', 0.3, '-E-0.15', 0.52, '-E-0.08', 0.7, '-E+0.11']]),
+      loose: [0.8, 0.67, 0.54, 0.42].map((a, n) => [0.5, 0.1, a, 'E+0.06', a + 0.05, 'E+0.17', a + 0.1 - n * 0.02, 'E+0.3']).concat([[0.14, '-E+0.05', 0.26, '-E-0.12', 0.4, '-E-0.2', 0.55, '-E-0.27']]) },
   };
   const THICK = [0.066, 0.07, 0.067, 0.058, 0.078];
-  const hand = (x, { at = [0.5, 0.5], from = [0.8, 1.2], size = 0.3, pose = 'open', close = 1, skin = '#d99a72', sleeve = '#33415c', flip = false, held = null } = {}) => {
+  const hand = (x, { at = [0.5, 0.5], from = [0.8, 1.2], size = 0.3, pose = 'open', close = 1, skin = '#d99a72', sleeve = '#33415c', flip = false, held = null, wide = null, tilt = 0 } = {}) => {
     const want = POSES[pose];
     if (!want) throw new Error(`there is no pose "${pose}" (${Object.keys(POSES).join(', ')})`);
     if (![at, from].every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) throw new Error('k.hand: at and from are places in shares of the picture, e.g. { at: [0.5, 0.4], from: [0.8, 1.2] }');
+    const flat = pose === 'hold';
+    if (wide !== null && !(wide > 0)) throw new Error('k.hand: wide is the width of what lies in the hand, in shares of the smaller side of the picture, e.g. 0.4');
+    // What lies in a hand is a little less than half as wide as the hand is long; a card or a slip may be smaller, a tablet larger.
+    if (flat && wide !== null) size = Math.max(size, wide * 2.1);
+    const E = Math.max(0.12, (wide ?? size * 0.44) / size / 2);
     const L = size * unit; const u = Math.max(0, Math.min(1, close));
     const [tx, ty] = [at[0] * k.w, at[1] * k.h];
-    const angle = Math.atan2(ty - from[1] * k.h, tx - from[0] * k.w);
-    const ways = want.ways.map((way, n) => way.map((v, i) => POSES.open.ways[n][i] + (v - POSES.open.ways[n][i]) * u));
+    const comes = Math.atan2(ty - from[1] * k.h, tx - from[0] * k.w);
+    // What is read stays upright: there the wrist bends, and the arm alone comes from where it comes.
+    const angle = flat ? tilt - Math.PI / 2 : comes;
+    const spot = (v) => (typeof v === 'number' ? v : (v[0] === '-' ? -E : E) + Number(v.slice(v.indexOf('E') + 1)));
+    const loose = (want.loose ?? POSES.open.ways).map((way) => way.map(spot));
+    const ways = want.ways.map((way, n) => way.map(spot).map((v, i) => loose[n][i] + (v - loose[n][i]) * u));
     const finger = ([ax, ay, bx, by, cx, cy, dx, dy], r) => {
       const [one, other] = [[], []];
       let turn = 0;
@@ -187,23 +199,48 @@ export function craft(k, tell = null, sized = null) {
     // The arm goes on until it is out of the picture, wherever it comes from.
     const far = -(k.w + k.h) * 1.2;
     const palm = new Path2D();
-    palm.moveTo(-0.5 * L, -0.175 * L); palm.lineTo(-0.04 * L, -0.165 * L); palm.bezierCurveTo(0.1 * L, -0.17 * L, 0.2 * L, -0.26 * L, 0.42 * L, -0.265 * L);
+    if (flat) palm.arc(-0.1 * L, 0, 0.165 * L, Math.PI / 2, Math.PI * 1.5); else palm.moveTo(-0.5 * L, -0.175 * L);
+    palm.lineTo(-0.04 * L, -0.165 * L); palm.bezierCurveTo(0.1 * L, -0.17 * L, 0.2 * L, -0.26 * L, 0.42 * L, -0.265 * L);
     palm.bezierCurveTo(0.56 * L, -0.27 * L, 0.6 * L, -0.12 * L, 0.6 * L, 0); palm.bezierCurveTo(0.6 * L, 0.14 * L, 0.56 * L, 0.24 * L, 0.42 * L, 0.245 * L);
-    palm.bezierCurveTo(0.2 * L, 0.25 * L, 0.1 * L, 0.17 * L, -0.04 * L, 0.165 * L); palm.lineTo(-0.5 * L, 0.175 * L); palm.closePath();
+    palm.bezierCurveTo(0.2 * L, 0.25 * L, 0.1 * L, 0.17 * L, -0.04 * L, 0.165 * L); if (!flat) palm.lineTo(-0.5 * L, 0.175 * L);
+    palm.closePath();
+    // Everything behind the wrist, turned to where the arm comes from.
+    const turned = (fn) => {
+      x.save();
+      if (flat) { const bend = (flip ? -1 : 1) * (comes - angle); x.translate(-0.1 * L, 0); x.rotate(Math.atan2(Math.sin(bend), Math.cos(bend))); x.translate(0.1 * L, 0); }
+      fn(); x.restore();
+    };
+    const nail = (n, p) => { const { turn } = finger(ways[n], THICK[n]); const [, , , , , , dx, dy] = ways[n]; x.save(); x.clip(p); x.translate(dx * L, dy * L); x.rotate(turn); x.fillStyle = 'rgba(255,232,222,.62)'; x.beginPath(); x.ellipse(0.012 * L, 0, THICK[n] * 0.62 * L, THICK[n] * 0.5 * L, 0, 0, 6.3); x.fill(); x.restore(); };
     const draw = (n) => {
-      const { p, turn } = finger(ways[n], THICK[n]);
+      const { p } = finger(ways[n], THICK[n]);
       cut(x, p, skin, { lift: 0.45 });
-      const [, , , , , , dx, dy] = ways[n];
       shade(p, 0.5, -0.36, 0.72, 0.3, 0.8);
       // A nail, where the back of the finger is seen.
-      if (n < 4 ? pose !== 'grip' || u < 0.5 : true) { x.save(); x.clip(p); x.translate(dx * L, dy * L); x.rotate(turn); x.fillStyle = 'rgba(255,232,222,.62)'; x.beginPath(); x.ellipse(0.012 * L, 0, THICK[n] * 0.62 * L, THICK[n] * 0.5 * L, 0, 0, 6.3); x.fill(); x.restore(); }
+      if (n < 4 ? !['grip', 'hold'].includes(pose) || u < 0.5 : true) nail(n, p);
     };
     const cloth = new Path2D(); cloth.moveTo(-0.3 * L, -0.25 * L); cloth.lineTo(far, -0.25 * L + far * 0.025); cloth.lineTo(far, 0.25 * L - far * 0.025); cloth.lineTo(-0.3 * L, 0.25 * L); cloth.closePath();
-    const things = () => { if (held) { x.save(); x.translate((POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, (POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L); if (flip) x.scale(1, -1); x.rotate(-angle); held(x, L); x.restore(); } };
+    const things = () => { if (held) { x.save(); x.translate((POSES.open.to[0] + (want.to[0] - POSES.open.to[0]) * u) * L, (POSES.open.to[1] + (want.to[1] - POSES.open.to[1]) * u) * L); if (flip) x.scale(1, -1); x.rotate(flat ? Math.PI / 2 : -angle); held(x, L); x.restore(); } };
     const base = () => { cut(x, palm, skin, { lift: 0.6 }); shade(palm, 0.2, -0.27, 0.4, 0.27, 1); };
-    if (pose === 'pinch') { draw(4); things(); for (const n of [3, 2, 1, 0]) draw(n); base(); } else if (pose === 'grip') { base(); things(); for (const n of [3, 2, 1, 0, 4]) draw(n); } else { things(); draw(4); for (const n of [3, 2, 1, 0]) draw(n); base(); }
+    if (flat) {
+      // The wrist goes with the arm, under a palm with a round end: however it bends, nothing sticks out.
+      turned(() => { const wrist = new Path2D(); wrist.roundRect(-0.7 * L, -0.165 * L, 0.72 * L, 0.33 * L, 0.16 * L); cut(x, wrist, skin, { lift: 0.3 }); });
+      base(); for (const n of [0, 1, 2, 3, 4]) draw(n);
+      things();
+      // Of the fingers only what has come round the edge lies on it.
+      for (const n of [0, 1, 2, 3, 4]) {
+        const [ax, ay, bx, by, cx, cy, dx, dy] = ways[n]; const m = (p, q) => (p + q) / 2;
+        const [abx, aby, bcx, bcy, cdx, cdy] = [m(ax, bx), m(ay, by), m(bx, cx), m(by, cy), m(cx, dx), m(cy, dy)];
+        const [lx, ly, rx, ry] = [m(abx, bcx), m(aby, bcy), m(bcx, cdx), m(bcy, cdy)];
+        const { p } = finger([m(lx, rx), m(ly, ry), rx, ry, cdx, cdy, dx, dy], THICK[n]);
+        x.save(); const over = new Path2D(); over.rect(-2 * L, (n < 4 ? E - 0.2 : -E - 6) * L, 6 * L, (n < 4 ? 6 : 6.26) * L); x.clip(over); cut(x, p, skin, { lift: 0.45 });
+        if (n < 4) shade(p, 0.5, E - 0.1, 0.7, E + 0.2, 0.8); else nail(n, p);
+        x.restore();
+      }
+    } else if (pose === 'pinch') { draw(4); things(); for (const n of [3, 2, 1, 0]) draw(n); base(); } else if (pose === 'grip') { base(); things(); for (const n of [3, 2, 1, 0, 4]) draw(n); } else { things(); draw(4); for (const n of [3, 2, 1, 0]) draw(n); base(); }
+    turned(() => {
     cut(x, cloth, sleeve, { lift: 1 });
     const cuff = new Path2D(); cuff.roundRect(-0.36 * L, -0.27 * L, 0.13 * L, 0.54 * L, 0.03 * L); cut(x, cuff, sleeve, { lift: 0.7 });
+    });
     x.restore();
     return { x: tx, y: ty, angle };
   };

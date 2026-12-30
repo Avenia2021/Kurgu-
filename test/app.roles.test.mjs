@@ -66,6 +66,7 @@ test('each is told its work, and only the one with free code how to use it', () 
   assert.match(critic, /SEEN/);
   assert.match(critic, /nobody can name/);
   assert.match(closed, /stays changed/);
+  assert.match(closed, /grows between/);
   for (const g of [ideas, free, closed]) assert.match(g, /ı ş ğ ü ö ç/);
   for (const g of [editor, free, closed]) assert.match(g, /kurgu draw/);
   assert.match(maker, /Nothing can be drawn/);
