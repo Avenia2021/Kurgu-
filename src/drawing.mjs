@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { Script } from 'node:vm';
 import { readJsonFile } from './cache.mjs';
 import { runCode, SOUND_RATE } from './closed.mjs';
 import { HOLD } from './draw.mjs';
@@ -21,7 +22,7 @@ import { isPicture, postOf } from './studio.mjs';
 import { DEFAULT_CANVAS } from './timeline.mjs';
 import { parseRange, parseTime } from './timeparse.mjs';
 
-const MAKES = 2; // raise it when the same code gives another file
+const MAKES = 3; // raise it when the same code gives another file
 const LARGE = 400_000;
 const mark = (...x) => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 const place = (p, name, ending) => join(p.dir, DRAWN, `${name}${ending}`);
@@ -55,6 +56,21 @@ function pieceIs(p, name) {
 // What the film comes from: the code with its settings, the canvas unless the code has a size of its own, and all that it uses, as it is now.
 const madeFrom = (p, name, code, { ownSize, used = [], pieces = [] }, set = setOf(p, name, code)) => mark(MAKES, code, ownSize ? null : sizeOf(p, name).size, canvasOf(p).fps,
   used.map((id) => [id, shows(p, id), p.state.photos?.[id]]), ...(pieces.length || Object.keys(set).length ? [set, pieces.map((id) => [id, pieceIs(p, id)])] : []));
+// The code without the function that makes its sound, or null where that is not certain. It is only read, never run: where the function ends is where it
+// can be read as one whole function and nothing else.
+export function withoutSound(code) {
+  const heads = [...code.matchAll(/^[ \t]*export\s+(?=(?:async\s+)?function\s+sound\s*\()/gm)];
+  if (heads.length !== 1) return null;
+  const from = heads[0].index + heads[0][0].length;
+  for (let end = code.indexOf('}', from), n = 0; end >= 0 && n < 400; end = code.indexOf('}', end + 1), n++) {
+    try { new Script(`(${code.slice(from, end + 1)})`); } catch { continue; }
+    const rest = code.slice(0, heads[0].index) + code.slice(end + 1);
+    return /\bsound\b/.test(rest.replace(/^export const uses\b.*$/m, '')) ? null : rest;
+  }
+  return null;
+}
+// What its pictures come from: everything but the sound.
+const seenFrom = (p, name, code, from, set) => { const rest = withoutSound(code); return rest === null ? null : madeFrom(p, name, rest, from, set); };
 const isMade = (p, name, code) => { const { made, from = {} } = notes(p)[name] ?? {}; return !!made && made === madeFrom(p, name, code, from); };
 // Also when it was taken out of the project.
 const isMine = (p, name) => {
@@ -371,6 +387,10 @@ async function makeNow(dir, given, { progress, signal }) {
   let [writer, done, count] = [null, 0, 1];
   const lines = [];
   const knobs = knobsIn(p, name, code);
+  // Where nothing but the sound is another one, the pictures are taken from the file as it is.
+  const was = notes(p)[name];
+  const old = place(p, name, '.mp4');
+  const same = !!was?.seen && existsSync(old) && was.seen === seenFrom(p, name, code, was.from, changedIn(knobs));
   const job = jobOf(name);
   let [made, from] = [null, null];
   // Also where something is shown that was made of it, like its way backwards.
@@ -381,7 +401,7 @@ async function makeNow(dir, given, { progress, signal }) {
   const aside = [];
   try {
     const r = await runCode({
-      code, ...sizeOf(p, name), fps, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal,
+      code, ...sizeOf(p, name), fps, knobs: valuesOf(knobs), uses: (want) => fetchUses(p, want, job), signal, ...(same ? { frames: null } : {}),
       begin: async (s) => {
         ({ count } = s);
         // What it is made from is what lies there now; whatever is changed until it is done makes it old.
@@ -389,7 +409,7 @@ async function makeNow(dir, given, { progress, signal }) {
         made = madeFrom(p, name, code, from, changedIn(knobs));
         if (!s.pictures && shown.length) fail(`"${name}" would have no picture any more, but ${shown[0].id} shows it; take that out first, or give the music another name`);
         if (!s.sound && heardIn.length) fail(`"${name}" would have no sound any more, but ${heardIn[0].id} plays it; take that out first`);
-        if (!s.pictures) return;
+        if (!s.pictures || same) return;
         // "fast" at 12 took longer to write than the pictures to draw, and looks the same (45.9 against 45.6 dB).
         const input = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${s.w}x${s.h}`, '-r', String(fps), '-i', '-'];
         writer = feed([...input, ...(s.clear ? SEE_THROUGH : ['-vf', `scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,${TAGS}`, '-c:v', 'libx264', '-preset', 'superfast', '-crf', '11', '-bf', '0', '-g', String(Math.round(fps))]),
@@ -400,7 +420,8 @@ async function makeNow(dir, given, { progress, signal }) {
     await writer?.end();
     writer = null;
     const ending = !r.pictures ? 'wav' : r.clear ? 'mov' : 'mp4';
-    lines.push(...beside(r), ...unread(r));
+    const told = same ? was.told ?? [] : [...beside(r), ...unread(r)];
+    lines.push(...told, ...(same ? ['  only the sound was changed, so only the sound was made anew'] : []));
     let peak = 0;
     if (r.sound) {
       const v = new Float32Array(r.sound.buffer.slice(r.sound.byteOffset, r.sound.byteOffset + r.sound.length));
@@ -410,7 +431,7 @@ async function makeNow(dir, given, { progress, signal }) {
       writeFileSync(p.at(`${part}.f32`), Buffer.from(v.buffer));
     }
     const sound = r.sound ? ['-f', 'f32le', '-ar', String(SOUND_RATE), '-ac', '2', '-i', `${part}.f32`] : [];
-    if (r.pictures) await ffmpeg(['-i', `${part}.p.${ending}`, ...sound, '-map', '0:v', ...(r.sound ? ['-map', '1:a', ...(r.clear ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '320k'])] : []), '-c:v', 'copy', '-video_track_timescale', String(timescale(fps)), `${part}.${ending}`], { cwd: p.cache, what: `writing "${name}"` });
+    if (r.pictures) await ffmpeg(['-i', same ? old : `${part}.p.${ending}`, ...sound, '-map', '0:v', ...(r.sound ? ['-map', '1:a', ...(r.clear ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '320k'])] : []), '-c:v', 'copy', '-video_track_timescale', String(timescale(fps)), `${part}.${ending}`], { cwd: p.cache, what: `writing "${name}"` });
     else await ffmpeg([...sound, '-c:a', 'pcm_s16le', `${part}.wav`], { cwd: p.cache, what: `writing "${name}"` });
     const file = place(p, name, `.${ending}`);
     // What it was before comes back if the project cannot take the new one.
@@ -424,9 +445,9 @@ async function makeNow(dir, given, { progress, signal }) {
       for (const was of aside) { moveInto(p.at(`${part}.old${was}`), place(p, name, was)); recordOutput(p, place(p, name, was)); }
       throw e;
     }
-    await noting(dir, () => note(openProject(dir), name, { made, from }));
-    const old = shownIn(openProject(dir), name).filter((d) => d.state === 'changed').map((d) => d.name);
-    if (old.length) lines.push(`  ${old.join(', ')} ${old.length > 1 ? 'show' : 'shows'} it as it was before: ${old.map((d) => `kurgu draw ${d} make`).join('; ')}`);
+    await noting(dir, () => note(openProject(dir), name, { made, from, seen: r.pictures && !r.clear ? seenFrom(p, name, code, from, changedIn(knobs)) : null, told }));
+    const late = shownIn(openProject(dir), name).filter((d) => d.state === 'changed').map((d) => d.name);
+    if (late.length) lines.push(`  ${late.join(', ')} ${late.length > 1 ? 'show' : 'shows'} it as it was before: ${late.map((d) => `kurgu draw ${d} make`).join('; ')}`);
     for (const c of [...shown, ...heardIn].filter((x) => x.src === name)) {
       const end = (c.out * (c.speed ?? 1)) / fps;
       if (end > r.seconds + 0.5 / fps) lines.push(`  ${c.id} goes on to ${end.toFixed(2)}s of it, but it ends at ${r.seconds.toFixed(2)}s now: make that one shorter`);

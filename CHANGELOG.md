@@ -3,6 +3,12 @@
 En yeni sürüm üsttedir. Sende kurulu olanı `kurgu --version` yazar. Sürüm değişince
 `kurgu install-skill --claude --antigravity` komutunu yeniden çalıştır ki ajanlar yeni özellikleri öğrensin.
 
+## 2.49.0 (2026-12-30)
+
+- **Yalnız sesi değişen sahne birkaç saniyede hazır:** Eskiden bir sesi yarım saniye kaydırmak bile sahnenin bütün karelerini yeniden çizdiriyordu. Artık resimler olduğu gibi kalıyor, yalnız ses yenileniyor.
+- **Metal daha hızlı çiziliyor:** Saat kasası, çark, kadran gibi yuvarlak metal şeyler üç kat hızlı.
+- **Unutulan çizimi Kurgu tamamlıyor:** Yapay zekâ bir sahnenin kodunu değiştirip çizdirmeyi unutursa Kurgu bunu ona sormadan kendisi yapıyor. Yalnız çizilemeyen sahne ona dönüyor.
+
 ## 2.48.0 (2026-12-30)
 
 - **Çizimler artık yalnız kâğıttan değil:** Yapay zekânın elinde pirinç, altın, bakır, çelik, demir, tahta, deri, taş, kumaş, emaye, plastik, lastik ve cam var; hepsi ışığı kendine göre alıyor (`k.stuff`). Dönen dişli çarklar (`k.gear`) ve yerin ışığı (`k.lamp`) da hazır.

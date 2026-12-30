@@ -314,6 +314,8 @@ Notlar, fikirler ve üretimin nerede kaldığı `Studyo/studyo.json` içindedir;
 - Süreç, altındakilerle birlikte numarasıyla kapatılır (`endTree`). Bu yüzden önce "bitti" denmez: kendiliğinden kapanan sürecin başlattıkları arkada kalır, numarası da o arada
   başka bir programa geçmiş olabilir.
 - Çizimin kaydı `superfast` ile yazılır (`drawing.mjs`): "fast" iken yazmak çizmekten uzun sürüyordu. Filmi yapan Claude kısa düşünür (`brisk`), fikir bulan ve izleyen uzun.
+- Yalnız sesi değişen çizimin resimleri eldeki dosyadan alınır (`seenFrom`). Kodun sessiz halini `withoutSound` verir: kod çalıştırılmaz, yalnız işlevin nerede bittiği okunur; emin olunamayan her durumda `null` döner ve hepsi yeniden çizilir.
+- Kodu değişip yapılmamış çizimi filmin her adımından sonra `maker.mjs` içindeki `makeOlds` yapar; yalnız yapılamayan, çizene söylenir (`notMade`).
 - Saydam çizim `.mov` içinde PNG karelerle saklanır (`SEE_THROUGH`): qtrle oynayan greni sıkıştıramıyordu. İkisi de kayıpsızdır, eski dosyalar geçerli kalır.
 - Çizimin boyu tuvalinkidir; başka biçim için `like` ayrı bir çizim yapar, boyu `.kurgu/drawn.json` içinde durur. Çizilenler tanınacak çekim sayılmaz (`recorded`).
 - Bir filmin adımları `maker.mjs`, sıra ve döngü `src/app/studio.mjs` içindedir. Adım başlamadan `studyo.json`'a yazılır; yarıda kalan film

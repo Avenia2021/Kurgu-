@@ -81,7 +81,12 @@ export function stuff(k, { unit, under, parts }) {
       const g = round ? x.createConicGradient(-2.2 + turn * 6.2832, l + w / 2, t + h / 2) : x.createLinearGradient(l + turn * w, t, l + w * 0.75 + turn * w, t + h);
       for (const [at, by] of round ? [...bands.slice(0, -1).map(([a, v]) => [a / 2, v]), ...bands.map(([a, v]) => [0.5 + a / 2, v * 0.8])] : bands) g.addColorStop(at, shade(base, by * (how.metal === 1 ? 0.85 : 0.45)));
       x.fillStyle = g; x.fillRect(l, t, w, h);
-      if (round) { x.lineWidth = most * 0.0025; for (let a = most / 2, i = 0; a > 0; a -= most * 0.011, i++) { x.strokeStyle = i % 2 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(l + w / 2, t + h / 2, a, 0, 7); x.stroke(); } }
+      // The fine rings of the lathe, all in one: stroked one by one they took five times as long as the rest of the picture.
+      if (round) {
+        const rings = x.createRadialGradient(l + w / 2, t + h / 2, 0, l + w / 2, t + h / 2, most / 2);
+        for (let i = 0; i <= 90; i++) rings.addColorStop(i / 90, i % 2 ? 'rgba(255,255,255,0)' : i % 4 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.08)');
+        x.fillStyle = rings; x.fillRect(l, t, w, h);
+      }
     } else {
       if (how.skin) { const s = (unit / 1000) * size; x.save(); x.translate(l, t); x.scale(s, s); x.fillStyle = skinOf(x, how.skin); x.fillRect(0, 0, w / s, h / s); x.restore(); }
       const g = x.createRadialGradient(l + w * 0.3, t + h * 0.2, 0, l + w * 0.4, t + h * 0.35, most * 0.95);

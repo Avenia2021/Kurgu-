@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findBrowser } from '../src/closed.mjs';
-import { drawings, formatDrawings, like, look, make, swap, write } from '../src/drawing.mjs';
+import { drawings, formatDrawings, like, look, make, swap, withoutSound, write } from '../src/drawing.mjs';
 import { edit } from '../src/edit.mjs';
 import { UserError } from '../src/errors.mjs';
 import { ffmpegNow } from '../src/ff.mjs';
@@ -89,6 +89,32 @@ describe('a drawing', { concurrency: 3, skip }, () => {
     assert.deepEqual(p.state.clips.map((c) => [c.src, c.out - c.in]), [['sahne', Math.round(0.6 * p.state.canvas.fps)], ['say', p.state.canvas.fps]]);
     // The same once more is no work.
     assert.match((await make(dir, 'sahne')).lines.join('\n'), /made already/);
+  });
+
+  // Every correction of a sound drew all the pictures once more.
+  test('of which only the sound was changed keeps its pictures', async () => {
+    const dir = await project('say.mp4');
+    await edit(dir, 'canvas 320x180');
+    const says = async () => (await make(dir, 'sahne')).lines.join('\n');
+    await write(dir, 'sahne', `${RED}\nexport function sound(a, k) { /* } */ k.sfx(a, 'thud', 0.1, 0.5); }`);
+    assert.doesNotMatch(await says(), /only the sound/);
+    const loud = async () => { const r = await ffmpegNow(['-i', join(dir, 'cizim', 'sahne.mp4'), '-map', '0:a', '-af', 'atrim=0.6:0.9', '-f', 'f32le', '-'], { what: 'x' }); const v = new Float32Array(r.buffer.slice(r.byteOffset, r.byteOffset + (r.length & ~3))); return Math.max(...v.map(Math.abs)); };
+    const before = await loud();
+    await swap(dir, 'sahne', "'thud', 0.1", "'thud', 0.6");
+    assert.match(await says(), /only the sound/);
+    assert.ok(await loud() > before + 0.05, 'it is heard later now');
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [200, 50, 20, 255]);
+    assert.match(await says(), /made already/);
+    await swap(dir, 'sahne', '#c83214', '#1432c8');
+    assert.doesNotMatch(await says(), /only the sound/);
+    near(dot(dir, 'cizim/sahne.mp4', 3, 100, 100), [20, 50, 200, 255]);
+  });
+  test('is known without its sound, and only where that is certain', () => {
+    const draw = 'export function draw(x, t, k) { x.fillText("}", 0, 0); }';
+    const sound = 'export async function sound(a, k) { const s = `}${"{"}`; if (/[}]/.test(s)) { k.bed(a, "room"); } }';
+    assert.equal(withoutSound(`${sound}\n${draw}`), `\n${draw}`);
+    assert.equal(withoutSound(`${draw}\n${sound}\nconst u = 1;`), `${draw}\n\nconst u = 1;`);
+    for (const none of [draw, `${draw}\nexport const sound = (a) => {};`, `${sound}\nexport function draw(x) { sound(x); }`, `${draw}\nexport function sound(a) { {`]) assert.equal(withoutSound(none), null);
   });
 
   test('can be see-through, have a size of its own, use photos and sounds of the project, and be music alone', async () => {

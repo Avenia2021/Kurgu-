@@ -855,6 +855,8 @@ export async function openDesk(dir, { tell, claude: how, recycle, sounds, finish
       save();
       return files;
     },
+    // A drawing whose code was changed is made anew, with the scenes that show it.
+    async makeAnew(id, onProgress, signal) { try { await hands.ask('draw', 'redraw', { id }, { onProgress, signal }); } finally { if (!closed) await reload().catch(() => {}); } },
     // The pictures of a post as a phone shows them: { pictures, faults } (carousel.mjs).
     pictures: (signal) => hands.ask('draw', 'phone', {}, { signal }),
     stopFinal() { hands.stop('final').then(() => hands.ask('strips', 'tidy')).catch(() => {}); },

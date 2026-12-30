@@ -74,7 +74,7 @@ ${n ? 'First look at the last picture of the scene before it: this one begins wi
 - What comes again from other scenes (a sign, a person, a colour, how many are left) looks and stands as it did there.
 Look at five moments of it. Name to yourself the three weakest things in the pictures, mend them with swap, and look again; do that twice. Then make it, and put it on the timeline in place of these seconds: the film stays as long as it was. A sketch no longer shown goes off the timeline.`;
   },
-  mend: ({ root, id, idea }) => `Somebody who saw the film for the first time found this:\n\n${idea.work.faults}\n\nLook at every point yourself. Mend what is right; what is wrong or against the concept, leave. A scene that is called weak is made anew, not only shifted or made shorter: find another picture, another size, a movement, a sound or a drawing that tells it at first sight. Compare the old and the new one, and keep the better. Then go through the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
+  mend: ({ root, id, idea }) => `Somebody who saw the film for the first time found this:\n\n${idea.work.faults}\n\nLook at every point yourself. Mend what is right; what is wrong or against the concept, leave. A scene that is called weak is made anew, not only shifted or made shorter: find another picture, another size, a movement, a sound or a drawing that tells it at first sight. Compare the old and the new one, and keep the better. Judge drawings by their moments (draw <name> look); make them once, all together, when every point is done, and not after each. A sound alone is made anew in seconds. Then go through the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
   raise: ({ root, id, idea }) => `The film is good enough to go out, and there is time left to make it better. ${idea.work.back ? 'Your last changes did not make it better: they were taken back, and it is again as it was before them. ' : ''}Somebody who sees it with fresh eyes says:\n\n${idea.work.faults}\n\nChoose what would change most for somebody who sees the film once on a phone, and do that thoroughly rather than a little of everything: draw or cut the scene anew, look at it several times, and compare it with what was there. A drawn scene that is weak becomes a drawing of its own, written from nothing: its place, its light, its size in the picture, every thing in it made of many shapes so that one knows it at first sight. Moving or recolouring what is there never made a crude scene good. Leave alone what is good. If what you made is not clearly better than before, go on working at it. The film stays as long as it is and tells what the concept tells.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
   change: ({ root, id, idea }) => `The user has seen the finished film and wants this changed:\n\n${idea.wishes.map((w) => `- ${w}`).join('\n')}\n\nDo that, leave the rest as it is, and look at the whole film once more.\n${others(idea.shapes)}\n\n${concept(root, id)}`,
 };
@@ -324,10 +324,29 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
     return Math.abs(is - seconds) > Math.max(1, seconds * 0.15) ? `The film is ${is.toFixed(1)} seconds long; the concept says ${seconds}. Bring it there without hurrying what has to be read or heard.` : '';
   }
   // A drawing whose code was changed and not made again: the film would show the old one, and nobody would say so.
-  function notMade() {
+  function olds() {
     const p = openProject(dir);
     const shown = new Set([...p.state.clips, ...p.state.overs, ...p.state.music].map((c) => originOf(p, c.src)));
-    const old = drawings(p).filter((d) => d.state !== 'made' && shown.has(d.name)).map((d) => d.name);
+    return drawings(p).filter((d) => d.state !== 'made' && shown.has(d.name)).map((d) => d.name);
+  }
+  // It takes no thinking to make it, so nobody is asked to. What cannot be made is told to whoever draws (notMade).
+  async function makeOlds(step) {
+    const tried = new Set();
+    for (let name; (name = olds().find((n) => !tried.has(n)));) {
+      check();
+      tried.add(name);
+      const quit = new AbortController();
+      let timer;
+      const alive = () => { clearTimeout(timer); timer = setTimeout(() => quit.abort(), patience); };
+      alive();
+      tell({ step, text: '', doing: 'Sahne çiziyor' });
+      try {
+        await desk.makeAnew(name, (share) => { alive(); tell({ step, doing: `Sahne çiziyor, %${Math.floor(share * 100)}` }); }, AbortSignal.any([signal, quit.signal]));
+      } catch { check(); } finally { clearTimeout(timer); }
+    }
+  }
+  function notMade() {
+    const old = olds();
     return old.length ? `The film still shows an older version of ${old.join(', ')}: the code was changed, but not made since. Look at it, mend it until it runs (write the whole code anew if need be), and then: draw ${old[0]} make.` : '';
   }
   // A concept that tells of sounds, and a film in which nothing can be heard at all.
@@ -423,6 +442,7 @@ export async function makeFilm(root, id, { openDesk, claude, tell, signal, patie
       } else {
         const { text: seen } = step === 'make' && !begun ? await known('maker', [['know'], ['sources']]) : { text: '' };
         const said = await ask(step, `${begun ? (post ? againPost : again) : ''}${post ? POST_ASKS[step]({ root, id, idea }) : ASKS[step]({ root, id, idea, free, programs: await programsHere() })}${step === 'make' && isShared(idea) ? ASKS.begin({ idea }) : ''}${seen}`, (post ? POST_SHOWN : SHOWN)[step](idea));
+        if (!post) await makeOlds(step);
         if (step === 'raise') { await next('weigh', { claims: said.slice(0, 1500), chosen: said.replace(/\s+/g, ' ').trim().slice(0, 300) }); continue; }
         if (post ? !drawn() : !clips()) throw trouble('film', post ? 'Hiç görsel çizilmedi.' : 'Çizelge boş kaldı.');
         if (step === 'make' && isShared(idea)) { await next('draw', { sheet: said.slice(0, 6000) }); continue; }

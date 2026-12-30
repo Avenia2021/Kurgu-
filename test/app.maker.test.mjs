@@ -86,15 +86,23 @@ describe('a film', () => {
     assert.equal(started().length, 2, 'one who makes, one who looks');
   }, { plan: [['^Make this film', CUT], ['^Look at this film', 'SAY 1. The first scene is weak'], ['^Somebody who saw', 'SAY Bir'], ['^The film was mended', 'SAY NOTHING']] }));
 
-  test('that shows an old drawing, or is silent although its concept is not, does not go out like that', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
+  // The code was changed and not made since: that takes no thinking, so nobody is asked to do it.
+  test('that shows an old drawing gets the new one without anybody being asked', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told }) => {
+    await make();
+    assert.deepEqual(steps(told), ['make', 'critic', 'render', 'done']);
+    assert.ok(told.some((x) => /Sahne çiziyor/.test(x.doing ?? '')), 'the user sees what goes on');
+  }, { plan: [['^Make this film', `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\n${RUN('draw', 'kum', 'swap', 'red', 'blue')}\nSAY Film`],
+    ['^Look at this film', 'SAY NOTHING']] }));
+
+  test('that shows an old drawing which cannot be made, or is silent although its concept is not, does not go out like that', { skip: !findBrowser() && 'no Edge or Chrome' }, () => studio(async ({ make, told, sent }) => {
     await make();
     assert.deepEqual(steps(told), ['make', 'critic', 'mend', 'render', 'done']);
     const mend = sent().map((n) => n.text).find((t) => /^Somebody who saw/.test(t));
     assert.match(mend, /older version of kum[\s\S]*draw kum make[\s\S]*Nothing at all is heard/);
   }, { idea: { scenes: [{ at: '0-4', see: 'kum', sound: 'hışırtı' }] }, plan: [
-    ['^Make this film', `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\n${RUN('draw', 'kum', 'swap', 'red', 'blue')}\nSAY Film`],
+    ['^Make this film', `${RUN('do', 'canvas 320x180')}\n${RUN('draw', 'kum', DRAWN)}\n${RUN('draw', 'kum', 'make')}\n${RUN('do', 'add kum 0-4')}\n${RUN('draw', 'kum', 'swap', 'export function draw(x, t, k) {', 'export function draw(x, t, k) { if (t > 0.3 && t < 0.4) throw new Error("no");')}\nSAY Film`],
     ['^Look at this film', 'SAY NOTHING'],
-    ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'export function draw', 'export function sound(a, k) { k.sfx(a, "thud", 1); }\nexport function draw')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
+    ['^Somebody who saw', `${RUN('draw', 'kum', 'swap', 'if (t > 0.3 && t < 0.4) throw new Error("no");', '')}\n${RUN('draw', 'kum', 'swap', 'export function draw', 'export function sound(a, k) { k.sfx(a, "thud", 1); }\nexport function draw')}\n${RUN('draw', 'kum', 'make')}\nSAY Oldu`]] }));
 
   // Some draw one plain picture and leave it there for the whole film.
   const FIVE = { scenes: ['0-1', '1-2', '2-3', '3-4'].map((at, k) => ({ at, see: `yer ${k}`, from: 'drawn' })) };
